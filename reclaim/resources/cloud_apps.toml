@@ -1,0 +1,92 @@
+# Known Android cloud photo/video backup and sync apps (Section 9.2 C1 & 9.4)
+# Until validation V-4 is completed for a specific app/version, verified = false
+# and the wizard MUST state "behaviour not verified for this app".
+
+[[apps]]
+id = "google_photos"
+name = "Google Photos"
+package = "com.google.android.apps.photos"
+check_instructions = "Open Google Photos -> tap your profile picture -> check that 'Backup complete' is shown."
+has_free_up_space_feature = true
+free_up_space_advice = "Google Photos has a built-in 'Free up space' feature that removes local copies of items already backed up to the cloud. That may be the simpler choice if your only goal is freeing phone storage. Reclaim is for users who want to keep smaller local copies directly on the phone."
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "google_drive"
+name = "Google Drive"
+package = "com.google.android.apps.docs"
+check_instructions = "Open Google Drive -> check pending uploads in the Notifications or Uploads tab."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "onedrive"
+name = "Microsoft OneDrive"
+package = "com.microsoft.skydrive"
+check_instructions = "Open OneDrive -> tap Me -> Camera Upload -> verify no photos or videos are waiting to upload."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "dropbox"
+name = "Dropbox"
+package = "com.dropbox.android"
+check_instructions = "Open Dropbox -> tap Account -> Camera Uploads -> confirm all items are up to date."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "samsung_cloud"
+name = "Samsung Cloud"
+package = "com.samsung.android.scloud"
+check_instructions = "Open Gallery -> Menu -> Settings -> Sync with OneDrive/Samsung Cloud -> verify sync status is up to date."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "amazon_photos"
+name = "Amazon Photos"
+package = "com.amazon.clouddrive.photos"
+check_instructions = "Open Amazon Photos -> tap the profile icon -> verify Auto-Save shows all items backed up."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "mega"
+name = "MEGA"
+package = "nz.mega.android"
+check_instructions = "Open MEGA -> tap Camera Uploads -> check that the upload queue is empty."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"
+
+[[apps]]
+id = "nextcloud"
+name = "Nextcloud"
+package = "com.nextcloud.client"
+check_instructions = "Open Nextcloud -> open Uploads -> verify there are no pending or failed media uploads."
+has_free_up_space_feature = false
+verified = false
+tested_version = ""
+replaced_file_uploaded_as_duplicate = "unknown"
+behaviour_note = "behaviour not verified for this app"

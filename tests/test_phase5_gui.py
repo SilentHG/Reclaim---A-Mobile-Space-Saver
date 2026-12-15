@@ -1,0 +1,135 @@
+"""Phase 5 GUI acceptance tests: Basic/Advanced toggle, 50,000-file responsiveness, cloud wizard, E2E flow."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+
+from reclaim.core.db import Database
+from reclaim.core.device_scan import SelectionModel
+from reclaim.core.types import MediaType, RemoteFile
+from reclaim.gui.main_window import ReclaimMainWindow
+from reclaim.gui.models import MediaFileTableModel
+from tests.fake_adb import FakeAdbClient
+from tests.test_phase3_fault_injection import _create_compressible_jpeg_bytes
+
+
+def test_core_has_zero_qt_imports() -> None:
+    """Section 8 architectural invariant: reclaim/core/ must remain headless with zero Qt imports."""
+    core_dir = Path(__file__).resolve().parent.parent / "reclaim" / "core"
+    for py_file in core_dir.rglob("*.py"):
+        text = py_file.read_text(encoding="utf-8")
+        assert "PySide6" not in text, f"Forbidden PySide6 import in {py_file}"
+        assert "PyQt" not in text, f"Forbidden PyQt import in {py_file}"
+
+
+def test_50000_files_virtualized_table_responsiveness(qtbot) -> None:
+    """Phase 5 acceptance criteria & Section 11: UI stays responsive with 50,000 files listed."""
+    sel = SelectionModel()
+    model = MediaFileTableModel(sel)
+    files = [
+        RemoteFile(
+            path=f"/sdcard/DCIM/Camera/IMG_{i:05d}.jpg",
+            size=1_500_000 + (i % 5000),
+            mtime=1_700_000_000 + i,
+            media_type=MediaType.PHOTO if i % 5 else MediaType.VIDEO,
+        )
+        for i in range(50_000)
+    ]
+    t0 = time.perf_counter()
+    model.set_files(files)
+    elapsed = time.perf_counter() - t0
+    assert model.rowCount() == 50_000
+    assert elapsed < 3.0, f"Loading 50,000 rows took {elapsed:.2f}s (too slow)"
+
+    # Access a few visible indices (virtualized lookup must be O(1))
+    t1 = time.perf_counter()
+    for row in (0, 100, 25_000, 49_999):
+        val = model.data(model.index(row, MediaFileTableModel.COL_NAME), Qt.ItemDataRole.DisplayRole)
+        assert val.startswith("IMG_")
+    assert time.perf_counter() - t1 < 0.05
+
+
+def test_basic_and_advanced_toggle_and_cloud_wizard_gate(qtbot, tmp_path: Path) -> None:
+    adb = FakeAdbClient(tmp_path / "adb_gui")
+    adb.add_device("GUI001", model="Pixel_8", android_version="14", installed_packages=["com.google.android.apps.photos"])
+    adb.put_file(
+        "GUI001",
+        "/sdcard/DCIM/Camera/pic1.jpg",
+        _create_compressible_jpeg_bytes(seed=20, width=1600, height=1200),
+        mtime=int(time.time()) - 10 * 86400,
+    )
+    db = Database(tmp_path / "gui.db")
+    win = ReclaimMainWindow(adb_client=adb, db=db, auto_start_probes=False)
+    qtbot.addWidget(win)
+    win.show()
+
+    # Basic view by default (ensure unchecked regardless of QSettings)
+    win.chk_advanced.setChecked(False)
+    assert win.quality_page.adv_container.isHidden()
+    assert win.cloud_page.adv_box.isHidden()
+    assert win.review_page.btn_dry_run.isHidden()
+    assert win.progress_page.adv_panel.isHidden()
+    # Min photo size (default 500 KB) is visible even in Basic mode; Live GPU cap is removed
+    assert win.quality_page.spin_min_photo_kb.value() == 500
+    assert not win.quality_page.spin_min_photo_kb.isHidden()
+    assert not hasattr(win.progress_page, "slider_live_gpu")
+    assert not hasattr(win.quality_page, "slider_gpu_cap")
+    # PC backup is off by default and its folder row is disabled until enabled
+    assert not win.cloud_page.chk_archive.isChecked()
+    assert not win.cloud_page.archive_folder_row.isEnabled()
+    win.cloud_page.chk_archive.setChecked(True)
+    assert win.cloud_page.archive_folder_row.isEnabled()
+
+    # Flipping Advanced toggle reveals extra controls
+    win.chk_advanced.setChecked(True)
+    assert not win.quality_page.adv_container.isHidden()
+    assert not win.cloud_page.adv_box.isHidden()
+    assert not win.review_page.btn_dry_run.isHidden()
+    assert not win.progress_page.adv_panel.isHidden()
+
+    # Load connected device & check cloud safety gate (C2: cannot be bypassed)
+    win._refresh_devices()
+    qtbot.waitUntil(lambda: win._device is not None, timeout=5000)
+    assert win._device.serial == "GUI001"
+    assert not win.cloud_page.gphotos_banner.isHidden()
+    assert not win.cloud_page.can_proceed()
+
+    # Trying to jump to Review via sidebar is blocked and redirects to Cloud page
+    win.sidebar.setCurrentRow(win.IDX_REVIEW)
+    assert win.stack.currentIndex() == win.IDX_CLOUD
+
+    # Default policy is 'Replace directly on phone' (rb_accept); ticking confirmation unlocks Review
+    assert win.cloud_page.rb_accept.isChecked()
+    win.cloud_page.chk_accept_risk.setChecked(True)
+    assert win.cloud_page.can_proceed()
+
+    # Opening a shortcut browses the folder WITHOUT blindly auto-selecting all files
+    win.media_page._open_shortcut("/sdcard/DCIM/Camera")
+    qtbot.waitUntil(lambda: win.media_page.table_model.rowCount() == 1, timeout=5000)
+    assert len(win.media_page.selected_files()) == 0
+
+    # Double-clicking toggles selection cleanly
+    win.media_page._on_table_double_clicked(win.media_page.table_model.index(0, 1))
+    assert len(win.media_page.selected_files()) == 1
+
+    # Lower min photo size for synthetic test image and set temp archive dir
+    win.quality_page.spin_min_photo_kb.setValue(10)
+    win.cloud_page.edit_archive_dir.setText(str(tmp_path / "Archive"))
+
+    win._go_to_review()
+    assert win.stack.currentIndex() == win.IDX_REVIEW
+
+    # Verify sidebar navigation locking during active run
+    win._set_run_locked(True)
+    assert not bool(win.sidebar.item(win.IDX_MEDIA).flags() & Qt.ItemFlag.ItemIsEnabled)
+    assert bool(win.sidebar.item(win.IDX_PROGRESS).flags() & Qt.ItemFlag.ItemIsEnabled)
+    win._set_run_locked(False)
+
+    win._start_run(dry_run=False)
+    qtbot.waitUntil(lambda: win.stack.currentIndex() == win.IDX_RESULTS, timeout=15000)
+    assert win.results_page.tbl_done.rowCount() == 1
+    assert bool(win.sidebar.item(win.IDX_MEDIA).flags() & Qt.ItemFlag.ItemIsEnabled)
+    win.close()

@@ -1,0 +1,52 @@
+# Pinned external tool versions and SHA-256 checksums for bundled installer builds (Section 14).
+# When running from a developer install (pipx / editable), tools on PATH are used and
+# bundled checksum verification is skipped unless a bundled bin/ directory is present.
+
+[tools.adb]
+name = "Android Platform-Tools (adb)"
+license = "Apache-2.0"
+download_url = "https://developer.android.com/tools/releases/platform-tools"
+pinned_version = "35.0.2"
+windows_relpath = "platform-tools/adb.exe"
+macos_relpath = "platform-tools/adb"
+linux_relpath = "platform-tools/adb"
+# Populated at release packaging time by packaging/pin_tools.py
+windows_sha256 = "957e46b8615f7af5b7292a2ddabe98d2e61940c3fb2b0545756507f080613e71"
+macos_sha256 = ""
+linux_sha256 = ""
+
+[tools.ffmpeg]
+name = "FFmpeg (GPL build with x265, SVT-AV1, NVENC, QSV, AMF, VAAPI)"
+license = "GPL-3.0"
+download_url = "https://www.gyan.dev/ffmpeg/builds/"
+pinned_version = "7.1"
+windows_relpath = "ffmpeg/ffmpeg.exe"
+macos_relpath = "ffmpeg/ffmpeg"
+linux_relpath = "ffmpeg/ffmpeg"
+windows_sha256 = "3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf"
+macos_sha256 = ""
+linux_sha256 = ""
+
+[tools.ffprobe]
+name = "FFprobe (bundled with FFmpeg)"
+license = "GPL-3.0"
+download_url = "https://www.gyan.dev/ffmpeg/builds/"
+pinned_version = "7.1"
+windows_relpath = "ffmpeg/ffprobe.exe"
+macos_relpath = "ffmpeg/ffprobe"
+linux_relpath = "ffmpeg/ffprobe"
+windows_sha256 = "ff181a5b52664aae7a9f673c3a718440706b33511e8a3e38064ff4f21f1a7bed"
+macos_sha256 = ""
+linux_sha256 = ""
+
+[tools.exiftool]
+name = "ExifTool"
+license = "Artistic-1.0 / GPL-1.0+"
+download_url = "https://exiftool.org/"
+pinned_version = "13.00"
+windows_relpath = "exiftool/exiftool.exe"
+macos_relpath = "exiftool/exiftool"
+linux_relpath = "exiftool/exiftool"
+windows_sha256 = "ce389bf0eff9f2e2aae21eb7d85e1f255d243bb9a2ddfed8da65f106ccba87e6"
+macos_sha256 = ""
+linux_sha256 = ""

@@ -1,0 +1,76 @@
+name: Build Release Artifacts
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reclaim & PyInstaller
+        run: pip install -e ".[dev,packaging]"
+      - name: Run unit tests
+        run: pytest -q
+      - name: Build Windows one-folder bundle
+        run: pyinstaller --noconfirm --clean packaging/reclaim.spec
+      - name: Create portable Windows ZIP
+        shell: pwsh
+        run: Compress-Archive -Path dist/Reclaim/* -DestinationPath dist/Reclaim-${{ github.ref_name }}-windows-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reclaim-windows-x64
+          path: dist/Reclaim-*-windows-x64.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system libs & dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 ffmpeg libimage-exiftool-perl adb
+          pip install -e ".[dev,packaging]"
+      - name: Run headless tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+      - name: Build Linux bundle
+        run: pyinstaller --noconfirm --clean packaging/reclaim.spec
+      - name: Create Linux tarball
+        run: tar -czf dist/Reclaim-${{ github.ref_name }}-linux-x64.tar.gz -C dist Reclaim
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reclaim-linux-x64
+          path: dist/Reclaim-*-linux-x64.tar.gz
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reclaim & PyInstaller
+        run: pip install -e ".[dev,packaging]"
+      - name: Run headless tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+      - name: Build macOS bundle
+        run: pyinstaller --noconfirm --clean packaging/reclaim.spec
+      - name: Create macOS archive
+        run: ditto -c -k --sequesterRsrc --keepParent dist/Reclaim dist/Reclaim-${{ github.ref_name }}-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reclaim-macos
+          path: dist/Reclaim-*-macos.zip
