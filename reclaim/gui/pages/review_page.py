@@ -102,7 +102,15 @@ class ReviewPage(QWidget):
         est = SavingsEstimator.from_profile(profile, is_gpu=is_gpu).estimate_files(files)
         largest = max((f.size for f in files), default=0)
 
-        self.lbl_counts.setText(f"{len(files):,} files ({format_bytes(est.total_input_bytes)})")
+        n_photos = sum(1 for f in files if f.media_type.value == "photo")
+        n_videos = sum(1 for f in files if f.media_type.value == "video")
+        parts: list[str] = []
+        if n_photos:
+            parts.append(f"{n_photos:,} photo{'s' if n_photos != 1 else ''}")
+        if n_videos:
+            parts.append(f"{n_videos:,} video{'s' if n_videos != 1 else ''}")
+        detail = f" ({', '.join(parts)})" if parts else ""
+        self.lbl_counts.setText(f"{len(files):,} files{detail} · {format_bytes(est.total_input_bytes)}")
         self.lbl_savings.setText(
             f"{format_bytes(est.estimated_saved_low_bytes)} – {format_bytes(est.estimated_saved_high_bytes)}"
         )

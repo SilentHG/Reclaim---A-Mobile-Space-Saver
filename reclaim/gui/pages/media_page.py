@@ -437,8 +437,18 @@ class MediaPage(QWidget):
         if f is not None:
             self.thumbnailRequested.emit(remote_path, f.size)
 
+    def _active_media_type(self) -> MediaType | None:
+        raw_type = self.type_combo.currentData()
+        return MediaType(raw_type) if raw_type else None
+
     def selected_files(self) -> list[RemoteFile]:
-        return self.selection.selected_files(self._files_by_path.values())
+        sel = self.selection.selected_files(self._files_by_path.values())
+        mtype = self._active_media_type()
+        if mtype is not None:
+            sel = [f for f in sel if f.media_type == mtype]
+        if self.chk_unprocessed.isChecked():
+            sel = [f for f in sel if not f.already_processed]
+        return sel
 
     def current_highlighted_file(self) -> RemoteFile | None:
         idx = self.table.currentIndex()
@@ -459,8 +469,16 @@ class MediaPage(QWidget):
         est = SavingsEstimator.from_profile(self._profile).estimate_files(selected)
         if selected:
             mins = max(1, int(round(est.estimated_seconds / 60.0)))
+            n_photos = sum(1 for f in selected if f.media_type == MediaType.PHOTO)
+            n_videos = sum(1 for f in selected if f.media_type == MediaType.VIDEO)
+            parts: list[str] = []
+            if n_photos:
+                parts.append(f"{n_photos:,} photo{'s' if n_photos != 1 else ''}")
+            if n_videos:
+                parts.append(f"{n_videos:,} video{'s' if n_videos != 1 else ''}")
+            breakdown = ", ".join(parts) if parts else f"{len(selected):,} files"
             self.lbl_summary.setText(
-                f"<b>{len(selected):,} files selected</b> ({format_bytes(est.total_input_bytes)}) · "
+                f"<b>{breakdown} selected</b> ({format_bytes(est.total_input_bytes)}) · "
                 f"Estimated space freed (estimate): <b>{format_bytes(est.estimated_saved_low_bytes)} – "
                 f"{format_bytes(est.estimated_saved_high_bytes)}</b> · Est. time: ~{mins} min"
             )
@@ -472,7 +490,13 @@ class MediaPage(QWidget):
             self.btn_next.setEnabled(False)
 
         # Sync tri-state badges in tree cleanly without firing itemChanged
-        all_known = list(self._files_by_path.values())
+        mtype = self._active_media_type()
+        all_known = [
+            f
+            for f in self._files_by_path.values()
+            if (mtype is None or f.media_type == mtype)
+            and (not self.chk_unprocessed.isChecked() or not f.already_processed)
+        ]
         self.tree.blockSignals(True)
         for path, item in self._tree_items.items():
             st = self.selection.folder_check_state(path, all_known)

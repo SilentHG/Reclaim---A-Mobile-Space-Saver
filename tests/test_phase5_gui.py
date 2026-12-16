@@ -61,6 +61,12 @@ def test_basic_and_advanced_toggle_and_cloud_wizard_gate(qtbot, tmp_path: Path) 
         _create_compressible_jpeg_bytes(seed=20, width=1600, height=1200),
         mtime=int(time.time()) - 10 * 86400,
     )
+    adb.put_file(
+        "GUI001",
+        "/sdcard/DCIM/Camera/clip1.mp4",
+        b"0" * 500_000,
+        mtime=int(time.time()) - 10 * 86400,
+    )
     db = Database(tmp_path / "gui.db")
     win = ReclaimMainWindow(adb_client=adb, db=db, auto_start_probes=False)
     qtbot.addWidget(win)
@@ -108,10 +114,25 @@ def test_basic_and_advanced_toggle_and_cloud_wizard_gate(qtbot, tmp_path: Path) 
 
     # Opening a shortcut browses the folder WITHOUT blindly auto-selecting all files
     win.media_page._open_shortcut("/sdcard/DCIM/Camera")
-    qtbot.waitUntil(lambda: win.media_page.table_model.rowCount() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: win.media_page.table_model.rowCount() == 2, timeout=5000)
     assert len(win.media_page.selected_files()) == 0
 
-    # Double-clicking toggles selection cleanly
+    # Selecting 'Videos only' and ticking the whole folder must ONLY return videos (zero photos)
+    win.media_page.selection.select_folder("/sdcard/DCIM/Camera")
+    idx_vid = win.media_page.type_combo.findData(MediaType.VIDEO)
+    win.media_page.type_combo.setCurrentIndex(idx_vid)
+    sel_vids = win.media_page.selected_files()
+    assert len(sel_vids) == 1 and sel_vids[0].media_type == MediaType.VIDEO
+
+    # Switching to 'Photos only' returns only the photo; clearing resets selection cleanly
+    idx_pho = win.media_page.type_combo.findData(MediaType.PHOTO)
+    win.media_page.type_combo.setCurrentIndex(idx_pho)
+    sel_photos = win.media_page.selected_files()
+    assert len(sel_photos) == 1 and sel_photos[0].media_type == MediaType.PHOTO
+    win.media_page._clear_all_selections()
+    assert len(win.media_page.selected_files()) == 0
+
+    # Double-clicking toggles selection cleanly on the shown photo
     win.media_page._on_table_double_clicked(win.media_page.table_model.index(0, 1))
     assert len(win.media_page.selected_files()) == 1
 
