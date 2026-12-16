@@ -140,6 +140,7 @@ class CompressionProfile(BaseModel):
     allow_hdr10_plus: bool = False
     allow_av1: bool = False
     allow_drop_extra_streams: bool = False
+    allow_reprocess: bool = False  # Opt-in: re-compress files already processed in an earlier run
     # Skip thresholds
     min_savings_percent: int = Field(default=15, ge=0, le=90)
     min_photo_size_bytes: int = Field(default=512000, ge=0)

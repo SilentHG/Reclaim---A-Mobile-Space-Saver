@@ -166,10 +166,12 @@ def test_photo_encode_verify_metadata_ssim_and_reprocess_marker(tmp_path: Path) 
     assert ver.passed, ver.errors
     assert ver.ssim is not None and ver.ssim >= 0.95
 
-    # Re-probing compressed output must detect Reclaim marker -> skip as ALREADY_PROCESSED
+    # Re-probing compressed output must detect Reclaim marker -> skip as ALREADY_PROCESSED by default
     out_probe = probe_photo(dst)
     assert out_probe.processed_marker == __marker__
     assert evaluate_post_probe_skip(out_probe, profile) == SkipReason.ALREADY_PROCESSED
+    # Opt-in allow_reprocess permits re-running on previously processed files
+    assert evaluate_post_probe_skip(out_probe, profile.model_copy(update={"allow_reprocess": True})) is None
 
 
 def test_photo_cmyk_and_heic_and_aggressive_resize(tmp_path: Path) -> None:

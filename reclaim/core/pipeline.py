@@ -1024,8 +1024,8 @@ class CompressionPipeline:
                 current_file=rf,
             )
             orig_sha = sha256_file(local_orig)
-            # Re-check DB idempotency with actual SHA-256
-            if self.db.is_already_processed(
+            # Re-check DB idempotency with actual SHA-256 (unless user explicitly opted into reprocessing)
+            if not self.profile.allow_reprocess and self.db.is_already_processed(
                 self.device.serial, rf.path, rf.size, rf.mtime, sha256_original=orig_sha
             ):
                 local_orig.unlink(missing_ok=True)

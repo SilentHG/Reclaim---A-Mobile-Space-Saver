@@ -93,6 +93,8 @@ def _profile_from_args(args: argparse.Namespace):
         profile.keep_device_awake = True
     if getattr(args, "pause_network", False):
         profile.pause_network_during_run = True
+    if getattr(args, "reprocess", False):
+        profile.allow_reprocess = True
     return profile
 
 
@@ -427,6 +429,7 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--settle-days", type=int, default=None)
         p.add_argument("--include-hdr", action="store_true")
         p.add_argument("--allow-av1", action="store_true")
+        p.add_argument("--reprocess", action="store_true", help="Allow re-compressing files already processed by Reclaim.")
         if name == "plan":
             p.add_argument("--json", action="store_true")
         else:

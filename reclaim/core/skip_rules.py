@@ -24,7 +24,7 @@ def evaluate_pre_pull_skip(
         return SkipReason.UNSUPPORTED_FORMAT
     if remote_file.size <= 0:
         return SkipReason.ZERO_BYTE
-    if already_in_db or remote_file.already_processed:
+    if not profile.allow_reprocess and (already_in_db or remote_file.already_processed):
         return SkipReason.ALREADY_PROCESSED
 
     # Recently modified / still being written (FR-23, default 10 min)
@@ -97,7 +97,7 @@ def evaluate_post_probe_skip(
         return SkipReason.ZERO_BYTE
     if probe.corrupt:
         return SkipReason.UNREADABLE_OR_CORRUPT
-    if probe.processed_marker:
+    if not profile.allow_reprocess and probe.processed_marker:
         return SkipReason.ALREADY_PROCESSED
 
     if probe.media_type == MediaType.PHOTO:

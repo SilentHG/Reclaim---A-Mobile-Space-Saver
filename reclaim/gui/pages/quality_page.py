@@ -80,11 +80,13 @@ class QualityPage(QWidget):
             cards_row.addWidget(card)
         root.addLayout(cards_row)
 
-        # Always-visible skip-limit card (default 500 KB photo min size, 15% min savings)
+        # Always-visible skip-limit card (default 500 KB photo min size, 15% min savings, optional reprocess)
         skip_card = QFrame()
         skip_card.setObjectName("CardFrame")
-        skip_lay = QHBoxLayout(skip_card)
-        skip_lay.setContentsMargins(14, 10, 14, 10)
+        skip_outer = QVBoxLayout(skip_card)
+        skip_outer.setContentsMargins(14, 10, 14, 10)
+        skip_outer.setSpacing(8)
+        skip_lay = QHBoxLayout()
         skip_lay.setSpacing(14)
 
         skip_lay.addWidget(QLabel("<b>Skip photos smaller than:</b>"))
@@ -106,6 +108,17 @@ class QualityPage(QWidget):
         self.spin_min_savings.valueChanged.connect(self._sync_profile_from_ui)
         skip_lay.addWidget(self.spin_min_savings)
         skip_lay.addStretch(1)
+        skip_outer.addLayout(skip_lay)
+
+        self.chk_allow_reprocess = QCheckBox(
+            "Re-compress files already processed by an earlier run (keeps original if savings are below minimum %)"
+        )
+        self.chk_allow_reprocess.setChecked(False)
+        self.chk_allow_reprocess.setToolTip(
+            "Off by default to avoid double-compressing. Enable to re-run with newer encoder settings or a stronger preset."
+        )
+        self.chk_allow_reprocess.toggled.connect(self._sync_profile_from_ui)
+        skip_outer.addWidget(self.chk_allow_reprocess)
         root.addWidget(skip_card)
 
         # Active hardware & PC auto-tuning summary
@@ -377,6 +390,7 @@ class QualityPage(QWidget):
         self._profile.allow_av1 = allow_av1
         self._profile.convert_heic_to_jpeg = self.chk_heic_jpg.isChecked()
         self._profile.allow_drop_extra_streams = self.chk_drop_data.isChecked()
+        self._profile.allow_reprocess = self.chk_allow_reprocess.isChecked()
         self._profile.min_savings_percent = self.spin_min_savings.value()
         self._profile.min_photo_size_bytes = self.spin_min_photo_kb.value() * 1024
         self._profile.verify_mode = str(self.verify_combo.currentData() or "full")
