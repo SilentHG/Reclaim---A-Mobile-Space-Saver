@@ -109,7 +109,8 @@ def test_presets_loaded_from_toml_and_safe_defaults() -> None:
     assert bal.photo_jpeg_quality == 82
     assert bal.video_codec == "hevc"
     assert bal.video_cpu_crf == 26
-    assert bal.video_gpu_cq == 27
+    assert bal.video_gpu_cq == 32
+    assert bal.video_ssim_threshold == 0.90
     assert bal.include_hdr is False
     assert bal.allow_av1 is False
     assert bal.convert_heic_to_jpeg is False
@@ -349,6 +350,9 @@ def test_encoder_argument_builders_and_hardware_selection(tmp_path: Path) -> Non
         duration_sec=30.0,
         video_stream_count=1,
         audio_stream_count=1,
+        color_primaries="bt709",
+        color_transfer="bt709",
+        color_space="bt709",
         creation_time="2024-01-01T12:00:00Z",
         location_tag="+37.42-122.08/",
     )
@@ -399,9 +403,15 @@ def test_encoder_argument_builders_and_hardware_selection(tmp_path: Path) -> Non
     assert "-c:a" in args_x265 and "aac" in args_x265 and "96k" in args_x265
     assert f"comment={__marker__}" in args_x265
 
-    # NVENC
+    # NVENC (efficiency flags + VFR passthrough + 90kHz MP4 timescale + SDR bt709 preservation)
     args_nv = NvencHevcBackend().build_full_args(ff, req)
     assert "-rc" in args_nv and "vbr" in args_nv and "-cq" in args_nv and "-b:v" in args_nv
+    assert "-tune" in args_nv and "hq" in args_nv
+    assert "-multipass" in args_nv and "-rc-lookahead" in args_nv
+    assert "-spatial-aq" in args_nv and "-temporal-aq" in args_nv
+    assert "-fps_mode" in args_nv and "vfr" in args_nv
+    assert "-video_track_timescale" in args_nv and "90000" in args_nv
+    assert "-color_primaries" in args_nv and "bt709" in args_nv
 
     # QSV, AMF, VAAPI
     assert "-global_quality" in QsvHevcBackend().build_full_args(ff, req)

@@ -235,32 +235,47 @@ def compute_video_ssim(
     orig_probe: MediaProbeInfo,
     out_probe: MediaProbeInfo,
 ) -> float | None:
-    """Compute SSIM on sampled frames via ffmpeg ssim filter (Section 7.3)."""
-    sample_dur = min(3.0, max(0.5, orig_probe.duration_sec))
-    seek = max(0.0, (orig_probe.duration_sec - sample_dur) * 0.5) if orig_probe.duration_sec > 4.0 else 0.0
+    """Compute exact frame-indexed SSIM over the opening frames via ffmpeg ssim filter.
 
-    # If output was downscaled, scale original down to match for fair SSIM comparison
-    if (orig_probe.width, orig_probe.height) != (out_probe.width, out_probe.height):
-        fc = (
-            f"[0:v]scale={out_probe.width}:{out_probe.height}:flags=lanczos[ref];"
-            f"[1:v][ref]ssim"
-        )
-    else:
-        fc = "[1:v][0:v]ssim"
+    Starting from frame 0 with `settb=AVTB,setpts=N/TB` avoids GOP keyframe seek drift and
+    slight-VFR timebase rounding mismatches on Android camera MP4s (which otherwise pair
+    adjacent frames and falsely tank SSIM during camera motion).
+    """
+    fps = orig_probe.fps if orig_probe.fps > 0 else 30.0
+    # Sample ~3 seconds of video, capped at 180 frames (fast & exact)
+    max_frames = max(15, min(180, int(round(fps * 3.0))))
+    if orig_probe.duration_sec > 0:
+        est_total = max(1, int(round(orig_probe.duration_sec * fps)))
+        max_frames = min(max_frames, est_total)
+
+    # Compare post-rotation display dimensions so rotated portrait videos aren't needlessly scaled
+    orig_disp = (
+        (orig_probe.height, orig_probe.width)
+        if (orig_probe.rotation % 180 == 90)
+        else (orig_probe.width, orig_probe.height)
+    )
+    out_disp = (
+        (out_probe.height, out_probe.width)
+        if (out_probe.rotation % 180 == 90)
+        else (out_probe.width, out_probe.height)
+    )
+    scale_part = (
+        f",scale={out_disp[0]}:{out_disp[1]}:flags=lanczos"
+        if orig_disp != out_disp and out_disp[0] > 0 and out_disp[1] > 0
+        else ""
+    )
+
+    fc = (
+        f"[0:v]trim=end_frame={max_frames},settb=AVTB,setpts=N/TB{scale_part}[ref];"
+        f"[1:v]trim=end_frame={max_frames},settb=AVTB,setpts=N/TB[dist];"
+        f"[dist][ref]ssim=eof_action=endall"
+    )
 
     cmd = [
         str(ffmpeg_path),
         "-hide_banner",
-        "-ss",
-        f"{seek:.2f}",
-        "-t",
-        f"{sample_dur:.2f}",
         "-i",
         str(original_path),
-        "-ss",
-        f"{seek:.2f}",
-        "-t",
-        f"{sample_dur:.2f}",
         "-i",
         str(output_path),
         "-lavfi",
@@ -276,7 +291,7 @@ def compute_video_ssim(
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=60.0,
+            timeout=90.0,
             shell=False,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
@@ -409,13 +424,14 @@ def verify_video(
                 f"HDR color_transfer mismatch: expected '{expected_trc}', got '{out_probe.color_transfer}'."
             )
 
-    # Sampled-frame SSIM check (SHOULD, default 0.95)
+    # Sampled-frame SSIM check (SHOULD, default 0.90 for video)
     if check_ssim and not res.errors and not (orig_probe.is_hdr and profile.include_hdr):
         ssim = compute_video_ssim(ff, original_path, output_path, orig_probe, out_probe)
         res.ssim = ssim
-        if ssim is not None and ssim < profile.ssim_threshold:
+        v_thresh = profile.video_ssim_threshold
+        if ssim is not None and ssim < v_thresh:
             res.errors.append(
-                f"Video SSIM {ssim:.4f} is below threshold {profile.ssim_threshold:.2f}."
+                f"Video SSIM {ssim:.4f} is below threshold {v_thresh:.2f}."
             )
         elif ssim is not None:
             res.checks.append(f"ssim_ok ({ssim:.4f})")

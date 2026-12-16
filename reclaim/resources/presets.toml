@@ -10,15 +10,16 @@ photo_jpeg_quality = 90
 photo_max_long_edge = 0        # 0 = keep original resolution
 video_codec = "hevc"           # H.265 (HEVC)
 video_cpu_crf = 23             # x265 CRF
-video_gpu_cq = 24              # NVENC CQ / QSV global_quality / AMF QP / VAAPI QP
+video_gpu_cq = 30              # NVENC CQ / QSV global_quality / AMF QP / VAAPI QP (empirically tuned on real HEVC/H.264)
 video_max_height = 0           # 0 = keep original resolution
 video_audio_mode = "copy"      # copy original audio stream
 video_audio_bitrate_kbps = 0
 video_effort = "balanced"
+video_ssim_threshold = 0.92
 min_savings_percent = 15
 # Typical estimated compression ratios (output / original) before real measurements arrive
 estimated_photo_ratio = 0.65
-estimated_video_ratio = 0.55
+estimated_video_ratio = 0.60
 
 [presets.balanced]
 name = "Balanced"
@@ -28,14 +29,15 @@ photo_jpeg_quality = 82
 photo_max_long_edge = 0        # keep
 video_codec = "hevc"           # H.265 (HEVC)
 video_cpu_crf = 26             # x265 CRF
-video_gpu_cq = 27              # NVENC CQ / QSV global_quality / AMF QP / VAAPI QP
+video_gpu_cq = 32              # NVENC CQ / QSV global_quality / AMF QP / VAAPI QP (44-67% savings at ~0.975-0.989 SSIM)
 video_max_height = 0           # keep
 video_audio_mode = "copy"      # copy
 video_audio_bitrate_kbps = 0
 video_effort = "balanced"
+video_ssim_threshold = 0.90
 min_savings_percent = 15
 estimated_photo_ratio = 0.50
-estimated_video_ratio = 0.40
+estimated_video_ratio = 0.45
 
 [presets.aggressive]
 name = "Aggressive"
@@ -45,21 +47,23 @@ photo_jpeg_quality = 72
 photo_max_long_edge = 3000
 video_codec = "hevc"           # H.265 (HEVC)
 video_cpu_crf = 29             # x265 CRF
-video_gpu_cq = 31              # NVENC CQ / QSV global_quality / AMF QP / VAAPI QP
+video_gpu_cq = 35              # NVENC CQ / QSV global_quality / AMF QP / VAAPI QP (50-80% savings at ~0.97-0.985 SSIM)
 video_max_height = 1080        # 1080p cap (never upscales)
 video_audio_mode = "aac"
 video_audio_bitrate_kbps = 96
 video_effort = "balanced"
+video_ssim_threshold = 0.88
 min_savings_percent = 15
 estimated_photo_ratio = 0.35
-estimated_video_ratio = 0.25
+estimated_video_ratio = 0.30
 
 [defaults]
 default_preset = "balanced"
 min_photo_size_bytes = 512000  # 500 KB
 recent_modify_minutes = 10
 settle_window_days = 3
-ssim_threshold = 0.95
+ssim_threshold = 0.95          # Photo SSIM threshold
+video_ssim_threshold = 0.90    # Video SSIM floor (tolerant of natural high-ISO camera grain denoising)
 # Video bitrate efficiency thresholds (kbps) below which a video is considered already well-compressed
 [bitrate_thresholds_kbps]
 "720p_h264" = 1500

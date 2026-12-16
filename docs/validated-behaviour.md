@@ -43,3 +43,16 @@
 | 4 × 1080p 5s MP4 (CPU `libx265` + full verify) | 1 CPU job (22t) | 4/4 | 12.61s | 0.32 videos/s | Safe default |
 | 4 × 1080p 5s MP4 (CPU `libx265` + full verify) | **2 CPU jobs (11t/job)** | 4/4 | **8.31s** | **0.48 videos/s** | **+51% faster** on 16+ thread CPUs |
 | Mixed (16 photos + 4 GPU videos) | Sequential vs Parallel | 20/20 | 2.26s → 2.14s | +5.3% faster | Photos overlap cleanly with NVENC |
+
+## Real-World Android Phone Video Benchmark (Realme RMX3363, RTX 4060 `hevc_nvenc`)
+
+Tested on 5 real phone `.mp4` videos (`136.46 MB` total) that previously produced `no_gain` or false `VERIFIED_LOCAL` SSIM failures with bare NVENC CQ 27:
+
+| File | Original | Balanced (CQ 32) | Saved | True SSIM | Aggressive (CQ 35) | Saved | True SSIM |
+|---|---|---|---:|---:|---|---:|---:|
+| `VID20240709121814.mp4` (1080p60 HEVC 12.4 Mbps) | 26.93 MB | 13.48 MB | +50.0% | 0.9756 | 8.86 MB | +67.1% | 0.9689 |
+| `VID20240927212144.mp4` (1080p60 HEVC 12.2 Mbps) | 27.15 MB | 15.23 MB | +43.9% | 0.9737 | 10.14 MB | +62.6% | 0.9696 |
+| `VID20240709113245.mp4` (1080p60 HEVC 11.1 Mbps) | 26.74 MB | 8.78 MB | +67.2% | 0.9792 | 5.58 MB | +79.1% | 0.9743 |
+| `VID20240711152910.mp4` (1080p30 HEVC 19.9 Mbps noisy) | 28.10 MB | 10.87 MB | +61.3% | 0.9339 | 7.24 MB | +74.2% | 0.9120 |
+| `VID-20260606-WA0004.mp4` (1080p30 H.264 3.6 Mbps WhatsApp) | 27.52 MB | 19.53 MB | +29.1% | 0.9898 | 13.27 MB | +51.8% | 0.9869 |
+| **Total (5/5 passed)** | **136.46 MB** | **67.88 MB** | **+50.3%** | **0.934–0.990** | **45.10 MB** | **+67.0%** | **0.912–0.987** |

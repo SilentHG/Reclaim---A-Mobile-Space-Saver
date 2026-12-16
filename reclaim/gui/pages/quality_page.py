@@ -169,7 +169,7 @@ class QualityPage(QWidget):
         cust_form.addRow("CPU quality (CRF, lower=better):", self.spin_crf)
 
         self.spin_cq = QSpinBox()
-        self.spin_cq.setRange(16, 40)
+        self.spin_cq.setRange(16, 45)
         self.spin_cq.setValue(self._profile.video_gpu_cq)
         self.spin_cq.valueChanged.connect(self._sync_profile_from_ui)
         cust_form.addRow("GPU quality (CQ/QP, lower=better):", self.spin_cq)
@@ -315,6 +315,7 @@ class QualityPage(QWidget):
         for pid, card in self._cards.items():
             card.set_selected(pid == preset_id)
         self._profile.preset_id = preset_id
+        self._profile.video_ssim_threshold = p.video_ssim_threshold
         self.spin_photo_q.blockSignals(True)
         self.spin_photo_edge.blockSignals(True)
         self.spin_crf.blockSignals(True)

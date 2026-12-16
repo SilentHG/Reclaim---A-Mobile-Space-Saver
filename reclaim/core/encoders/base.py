@@ -186,13 +186,19 @@ class VideoEncoderBackend(ABC):
         if req.probe.subtitle_stream_count > 0:
             args.extend(["-map", "0:s?"])
 
+        # Preserve source VFR frame timing with strictly monotonic DTS (Android camera MP4s
+        # are slightly VFR; `vfr` prevents CFR frame duplication/drops and non-monotonic DTS).
+        args.extend(["-fps_mode", "vfr"])
+
         # Video filters & codec args
         args.extend(self.build_filter_args(req))
         args.extend(self.build_video_codec_args(req))
 
-        # Preserve HDR colour signalling when encoding HDR (FR-27)
+        # Preserve colour signalling for both HDR (FR-27) and SDR (e.g. bt709)
         if req.probe.is_hdr and req.profile.include_hdr:
             args.extend(self._hdr_color_flags(req.probe))
+        else:
+            args.extend(self._sdr_color_flags(req.probe))
 
         # Audio handling (Section 5.1)
         if req.probe.audio_stream_count > 0:
@@ -213,15 +219,28 @@ class VideoEncoderBackend(ABC):
             args.extend(["-metadata", f"location-eng={req.probe.location_tag}"])
         args.extend(["-metadata", f"comment={__marker__}"])
 
-        # Container-specific flags: keep MP4/MOV faststart & hvc1 tag for Android/Apple compatibility
+        # Container-specific flags: keep MP4/MOV faststart, 90kHz VFR timescale & hvc1 tag
         ext = req.output_path.suffix.lower()
         if ext in (".mp4", ".mov", ".3gp"):
+            args.extend(["-video_track_timescale", "90000"])
             args.extend(["-movflags", "+faststart+use_metadata_tags"])
             if self.codec == "hevc":
                 args.extend(["-tag:v", "hvc1"])
 
         args.append(str(req.output_path))
         return args
+
+    @staticmethod
+    def _sdr_color_flags(probe: MediaProbeInfo) -> list[str]:
+        invalid = {"", "unknown", "reserved", "unspecified"}
+        flags: list[str] = []
+        if probe.color_primaries not in invalid:
+            flags.extend(["-color_primaries", probe.color_primaries])
+        if probe.color_transfer not in invalid:
+            flags.extend(["-color_trc", probe.color_transfer])
+        if probe.color_space not in invalid:
+            flags.extend(["-colorspace", probe.color_space])
+        return flags
 
     @staticmethod
     def _hdr_color_flags(probe: MediaProbeInfo) -> list[str]:

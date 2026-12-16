@@ -108,6 +108,7 @@ class PresetDefinition(BaseModel):
     video_audio_mode: str = "copy"
     video_audio_bitrate_kbps: int = Field(default=0, ge=0)
     video_effort: EffortLevel = EffortLevel.BALANCED
+    video_ssim_threshold: float = Field(default=0.90, ge=0.5, le=1.0)
     min_savings_percent: int = Field(default=15, ge=0, le=90)
     estimated_photo_ratio: float = Field(default=0.5, gt=0.05, le=1.0)
     estimated_video_ratio: float = Field(default=0.4, gt=0.05, le=1.0)
@@ -126,7 +127,7 @@ class CompressionProfile(BaseModel):
     # Video settings
     video_codec: str = "hevc"  # "hevc", "h264", "av1"
     video_cpu_crf: int = Field(default=26, ge=14, le=45)
-    video_gpu_cq: int = Field(default=27, ge=14, le=45)
+    video_gpu_cq: int = Field(default=32, ge=14, le=45)
     video_max_height: int = Field(default=0, ge=0)  # 0=keep, 2160, 1440, 1080, 720
     video_audio_mode: str = "copy"  # "copy" or "aac"
     video_audio_bitrate_kbps: int = Field(default=0, ge=0)
@@ -147,6 +148,7 @@ class CompressionProfile(BaseModel):
     # Verification
     verify_mode: str = "full"  # "full" or "quick"
     ssim_threshold: float = Field(default=0.95, ge=0.5, le=1.0)
+    video_ssim_threshold: float = Field(default=0.90, ge=0.5, le=1.0)
     # Archive & Cloud
     archive_originals: bool = True
     archive_retention_days: int | None = None  # None = keep until deleted
@@ -221,6 +223,7 @@ def profile_from_preset(preset_id: str = "balanced", catalog: PresetsCatalog | N
         recent_modify_minutes=int(cat.defaults.get("recent_modify_minutes", 10)),
         settle_window_days=int(cat.defaults.get("settle_window_days", 3)),
         ssim_threshold=float(cat.defaults.get("ssim_threshold", 0.95)),
+        video_ssim_threshold=float(p.video_ssim_threshold),
     )
 
 

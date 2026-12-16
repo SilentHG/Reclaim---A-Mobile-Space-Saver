@@ -4,7 +4,7 @@
 
 Reclaim is a free, open-source, **100% offline** desktop application (GUI + CLI) that connects to your Android phone over USB (ADB), compresses selected photos and videos on your computer using hardware GPU acceleration (NVIDIA NVENC, Intel QSV, AMD AMF, VAAPI) or CPU (`libx265`/`libx264`/SVT-AV1), verifies every compressed file, and atomically replaces the originals in place with the exact same filenames, folders, metadata, and capture dates.
 
-> **The Inviolable Safety Rule:** An original file on your phone is **never** modified or deleted until its compressed replacement has been fully decoded and verified locally (dimensions, duration, streams, EXIF/video metadata, and SSIM ≥ 0.95), pushed to a hidden `.reclaim_tmp/` staging folder (with `.nomedia`) on the same storage volume, and verified by exact byte size and SHA-256 hash on the phone itself.
+> **The Inviolable Safety Rule:** An original file on your phone is **never** modified or deleted until its compressed replacement has been fully decoded and verified locally (dimensions, duration, streams, EXIF/video metadata, and SSIM quality check), pushed to a hidden `.reclaim_tmp/` staging folder (with `.nomedia`) on the same storage volume, and verified by exact byte size and SHA-256 hash on the phone itself.
 
 ---
 
@@ -32,8 +32,8 @@ Download the latest Windows release from the **[Releases](../../releases)** page
 #### Developer / Cross-Platform Install (Windows, Linux, macOS)
 Requires Python 3.11+ plus `adb`, `ffmpeg`/`ffprobe`, and optionally `exiftool`:
 ```bash
-git clone <your-repo-url>
-cd space_saver
+git clone https://github.com/SilentHG/Reclaim---A-Mobile-Space-Saver.git
+cd Reclaim---A-Mobile-Space-Saver
 python -m venv .venv
 # Windows: .\.venv\Scripts\pip install -e ".[dev]"
 # Linux/macOS: .venv/bin/pip install -e ".[dev]"

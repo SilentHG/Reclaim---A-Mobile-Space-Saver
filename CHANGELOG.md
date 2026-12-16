@@ -47,3 +47,8 @@ All notable changes to **Reclaim** are documented in this file.
   - Simplified PC backup on Step 4 (checkbox first, disabled by default, enables PC folder picker when checked; removed unused N-day retention setting).
   - Raised default photo minimum skip size to 500 KB and exposed it directly on Step 3 Quality page; removed Live GPU cap controls from UI.
   - Locked wizard sidebar navigation while a compression run is active; added double-click and multi-row Space-bar selection toggling and active shortcut highlighting.
+- **Real-world Android MP4 / NVENC compression & SSIM verification fix** (validated on Realme RMX3363 1080p60/1080p30 HEVC camera & WhatsApp H.264 clips):
+  - Enabled NVENC compression efficiency flags (`-tune hq`, `-multipass`, `-rc-lookahead`, `-spatial-aq 1`, `-temporal-aq 1`) across `hevc_nvenc`, `h264_nvenc`, and `av1_nvenc` (`encoders/nvenc.py`).
+  - Calibrated GPU `video_gpu_cq` presets in `presets.toml` (`Light=30`, `Balanced=32`, `Aggressive=35`), raising real-world savings on 5 previously failing/no-gain phone videos from `0%` to `33.2%` (Light), `50.3%` (Balanced, `SSIM 0.934–0.990`), and `67.0%` (Aggressive).
+  - Added `-fps_mode vfr`, `-video_track_timescale 90000`, and SDR colour-tag preservation (`bt709`) in `encoders/base.py` so Android slight-VFR camera MP4s keep strictly monotonic timestamps and accurate colours without frame duplication.
+  - Fixed `compute_video_ssim` (`verify.py`) to compare exact 1-to-1 frame-indexed opening frames (`trim=end_frame=...`, `settb=AVTB,setpts=N/TB`) without mid-video GOP seek drift or VFR timestamp mismatch, and added per-preset `video_ssim_threshold` (`0.92` / `0.90` / `0.88`, photos remain `0.95`).

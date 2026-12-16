@@ -5,11 +5,65 @@ from __future__ import annotations
 from reclaim.core.encoders.base import EncodeRequest, VideoEncoderBackend
 from reclaim.core.types import EffortLevel
 
-_NVENC_EFFORT_MAP = {
-    EffortLevel.FAST: "p3",
-    EffortLevel.BALANCED: "p5",
-    EffortLevel.THOROUGH: "p7",
+_NVENC_EFFORT_ARGS: dict[EffortLevel, list[str]] = {
+    EffortLevel.FAST: [
+        "-preset",
+        "p4",
+        "-tune",
+        "hq",
+        "-rc-lookahead",
+        "16",
+        "-spatial-aq",
+        "1",
+        "-temporal-aq",
+        "1",
+    ],
+    EffortLevel.BALANCED: [
+        "-preset",
+        "p5",
+        "-tune",
+        "hq",
+        "-multipass",
+        "qres",
+        "-rc-lookahead",
+        "24",
+        "-spatial-aq",
+        "1",
+        "-temporal-aq",
+        "1",
+    ],
+    EffortLevel.THOROUGH: [
+        "-preset",
+        "p7",
+        "-tune",
+        "hq",
+        "-multipass",
+        "fullres",
+        "-rc-lookahead",
+        "32",
+        "-spatial-aq",
+        "1",
+        "-temporal-aq",
+        "1",
+    ],
 }
+
+
+def _nvenc_common_args(encoder_name: str, req: EncodeRequest) -> list[str]:
+    effort_args = _NVENC_EFFORT_ARGS.get(
+        req.profile.video_effort, _NVENC_EFFORT_ARGS[EffortLevel.BALANCED]
+    )
+    return [
+        "-c:v",
+        encoder_name,
+        *effort_args,
+        "-rc",
+        "vbr",
+        "-cq",
+        str(req.profile.video_gpu_cq),
+        "-b:v",
+        "0",
+    ]
 
 
 class NvencHevcBackend(VideoEncoderBackend):
@@ -24,20 +78,8 @@ class NvencHevcBackend(VideoEncoderBackend):
     supports_hlg_passthrough = True
 
     def build_video_codec_args(self, req: EncodeRequest) -> list[str]:
-        preset = _NVENC_EFFORT_MAP.get(req.profile.video_effort, "p5")
         is_hdr = req.probe.is_hdr and req.profile.include_hdr
-        args = [
-            "-c:v",
-            self.encoder_name,
-            "-preset",
-            preset,
-            "-rc",
-            "vbr",
-            "-cq",
-            str(req.profile.video_gpu_cq),
-            "-b:v",
-            "0",
-        ]
+        args = _nvenc_common_args(self.encoder_name, req)
         if is_hdr:
             args.extend(["-profile:v", "main10", "-pix_fmt", "p010le"])
         else:
@@ -53,21 +95,9 @@ class NvencH264Backend(VideoEncoderBackend):
     is_gpu = True
 
     def build_video_codec_args(self, req: EncodeRequest) -> list[str]:
-        preset = _NVENC_EFFORT_MAP.get(req.profile.video_effort, "p5")
-        return [
-            "-c:v",
-            "h264_nvenc",
-            "-preset",
-            preset,
-            "-rc",
-            "vbr",
-            "-cq",
-            str(req.profile.video_gpu_cq),
-            "-b:v",
-            "0",
-            "-pix_fmt",
-            "yuv420p",
-        ]
+        args = _nvenc_common_args("h264_nvenc", req)
+        args.extend(["-pix_fmt", "yuv420p"])
+        return args
 
 
 class NvencAv1Backend(VideoEncoderBackend):
@@ -79,19 +109,7 @@ class NvencAv1Backend(VideoEncoderBackend):
     supports_hlg_passthrough = True
 
     def build_video_codec_args(self, req: EncodeRequest) -> list[str]:
-        preset = _NVENC_EFFORT_MAP.get(req.profile.video_effort, "p5")
         is_hdr = req.probe.is_hdr and req.profile.include_hdr
-        return [
-            "-c:v",
-            "av1_nvenc",
-            "-preset",
-            preset,
-            "-rc",
-            "vbr",
-            "-cq",
-            str(req.profile.video_gpu_cq),
-            "-b:v",
-            "0",
-            "-pix_fmt",
-            "p010le" if is_hdr else "yuv420p",
-        ]
+        args = _nvenc_common_args("av1_nvenc", req)
+        args.extend(["-pix_fmt", "p010le" if is_hdr else "yuv420p"])
+        return args
