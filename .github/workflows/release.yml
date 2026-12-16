@@ -19,9 +19,13 @@ jobs:
           python-version: "3.12"
       - name: Install Reclaim & PyInstaller
         run: pip install -e ".[dev,packaging]"
+      - name: Download & stage bundled macOS tools (ADB, ExifTool)
+        run: |
+          python packaging/stage_tools.py
+          python packaging/pin_tools.py
       - name: Download & stage bundled Windows tools (ADB, FFmpeg essentials, ExifTool)
         run: |
-          python packaging/stage_windows_tools.py
+          python packaging/stage_tools.py
           python packaging/pin_tools.py
       - name: Run unit tests
         run: pytest -q
@@ -44,8 +48,12 @@ jobs:
       - name: Install system libs & dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 ffmpeg libimage-exiftool-perl adb
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 perl
           pip install -e ".[dev,packaging]"
+      - name: Download & stage bundled Linux tools (ADB, static FFmpeg, ExifTool)
+        run: |
+          python packaging/stage_tools.py
+          python packaging/pin_tools.py
       - name: Run headless tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -68,6 +76,10 @@ jobs:
           python-version: "3.12"
       - name: Install Reclaim & PyInstaller
         run: pip install -e ".[dev,packaging]"
+      - name: Download & stage bundled macOS tools (ADB, ExifTool)
+        run: |
+          python packaging/stage_tools.py
+          python packaging/pin_tools.py
       - name: Run headless tests
         env:
           QT_QPA_PLATFORM: offscreen

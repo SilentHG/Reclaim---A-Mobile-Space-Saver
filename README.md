@@ -10,24 +10,39 @@ Reclaim is a free, open-source, **100% offline** desktop application (GUI + CLI)
 
 ## Download & Install
 
-### Windows (Recommended — All-in-One Build, No Dependencies Needed)
-Download the latest Windows release from the **[Releases](../../releases)** page (or build locally — see [Building from Source](#building-from-source)):
+Download the latest pre-built release for your OS from the **[Releases](https://github.com/SilentHG/Reclaim---A-Mobile-Space-Saver/releases)** page (or build locally — see [Building from Source](#building-from-source)):
 
-| Platform | Package | What's Included |
+| Platform | Release Archive | Bundled Tools & Extra Requirements |
 |---|---|---|
-| **Windows 10/11 (x64)** | `Reclaim-v0.1.0-windows-x64.zip` | Portable all-in-one bundle (`Reclaim.exe` + Python + Qt + bundled `adb`, `ffmpeg`, `ffprobe`, `exiftool`) |
-| **Windows Installer** | `Reclaim-Setup.exe` *(via Inno Setup)* | Standard Windows installer wrapping the same self-contained bundle |
-| **Linux / macOS** | Install via Python (`pip` / `pipx`) or CI release | Uses system `adb`, `ffmpeg`/`ffprobe`, and optional `exiftool` |
+| **Windows 10/11 (x64)** | `Reclaim-v0.1.0-windows-x64.zip` | **All-in-one — nothing else to install.** Bundles `Reclaim.exe`, Python, Qt, `adb`, `ffmpeg`, `ffprobe`, and `exiftool`. |
+| **Linux (x64)** | `Reclaim-v0.1.0-linux-x64.tar.gz` | **All-in-one.** Bundles `Reclaim`, Python, Qt, `adb`, static `ffmpeg`/`ffprobe`, and `exiftool` *(uses system `perl`, preinstalled on most distros)*. |
+| **macOS (Apple Silicon)** | `Reclaim-v0.1.0-macos.zip` | Bundles `Reclaim`, `adb`, and `exiftool`. **Requires FFmpeg** for video compression: run `brew install ffmpeg` once. |
+| **Windows Installer** | `Reclaim-Setup.exe` *(via Inno Setup)* | Optional standard installer wrapping the Windows bundle (`packaging/reclaim.iss`). |
 
-#### Quick Start on Windows (Portable ZIP)
+#### Quick Start — Windows (Portable ZIP)
 1. Download and extract **`Reclaim-v0.1.0-windows-x64.zip`** to any folder (e.g. `C:\Tools\Reclaim`).
-2. Double-click **`Reclaim.exe`** — nothing else to install.
+2. Double-click **`Reclaim.exe`** — no extra software required.
 3. Plug in your Android phone with a data-capable USB cable:
    - Open **Settings → About phone → tap Build number 7 times** to enable Developer options.
    - Open **Settings → System → Developer options → turn on USB debugging**.
    - Swipe down the USB notification on your phone and pick **File transfer**.
    - Unlock your phone and tap **Allow** on the *"Allow USB debugging?"* popup.
 4. Pick folders (Camera, WhatsApp Images/Videos, Screenshots, etc.), choose a quality preset (**Balanced** recommended), and click **Start Compression**.
+
+#### Quick Start — Linux (x64)
+1. Download and extract:
+   ```bash
+   tar -xzf Reclaim-v0.1.0-linux-x64.tar.gz
+   ./Reclaim/Reclaim
+   ```
+2. `adb`, static `ffmpeg`/`ffprobe`, and `exiftool` are already bundled inside `./Reclaim/_internal/bin/`. If USB shows *no permissions*, install `android-sdk-platform-tools-common` (udev rules) or see [Troubleshooting](docs/troubleshooting.md).
+
+#### Quick Start — macOS
+1. Install FFmpeg once via Homebrew (needed for video compression; `adb` and `exiftool` are already bundled):
+   ```bash
+   brew install ffmpeg
+   ```
+2. Unzip **`Reclaim-v0.1.0-macos.zip`** and launch `Reclaim/Reclaim` *(if macOS Gatekeeper warns on an unsigned open-source binary, right-click → Open or run `xattr -dr com.apple.quarantine Reclaim`)*.
 
 #### Developer / Cross-Platform Install (Windows, Linux, macOS)
 Requires Python 3.11+ plus `adb`, `ffmpeg`/`ffprobe`, and optionally `exiftool`:
