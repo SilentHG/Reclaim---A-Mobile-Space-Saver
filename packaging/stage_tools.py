@@ -79,11 +79,30 @@ def _stage_platform_tools(plat: str, dl: Path, pt_dir: Path) -> None:
     assert (pt_dir / exe_name).is_file(), f"{exe_name} missing after extraction"
 
 
+def _curl_download_any(urls: list[str], dest: Path) -> None:
+    last_err: Exception | None = None
+    for url in urls:
+        try:
+            _curl_download(url, dest)
+            return
+        except subprocess.CalledProcessError as exc:
+            print(f"Mirror failed ({url}): {exc}; trying next...", flush=True)
+            last_err = exc
+    raise RuntimeError(f"All download mirrors failed for {dest.name}: {last_err}")
+
+
 def _stage_exiftool_unix(dl: Path, et_dir: Path) -> None:
     exif_ver = _fetch_text(EXIFTOOL_VER_URL)
     print(f"Latest ExifTool version: {exif_ver}", flush=True)
     et_tar = dl / "exiftool.tar.gz"
-    _curl_download(f"https://exiftool.org/Image-ExifTool-{exif_ver}.tar.gz", et_tar)
+    _curl_download_any(
+        [
+            f"https://github.com/exiftool/exiftool/archive/refs/tags/{exif_ver}.tar.gz",
+            f"https://sourceforge.net/projects/exiftool/files/Image-ExifTool-{exif_ver}.tar.gz/download",
+            "https://github.com/exiftool/exiftool/archive/refs/heads/master.tar.gz",
+        ],
+        et_tar,
+    )
     with tarfile.open(et_tar, "r:gz") as tf:
         tf.extractall(dl / "et", filter="data")
     roots = [p for p in (dl / "et").iterdir() if p.is_dir()]
@@ -126,7 +145,13 @@ def main() -> int:
             exif_ver = _fetch_text(EXIFTOOL_VER_URL)
             print(f"Latest ExifTool version: {exif_ver}", flush=True)
             et_zip = dl / "exiftool.zip"
-            _curl_download(f"https://exiftool.org/exiftool-{exif_ver}_64.zip", et_zip)
+            _curl_download_any(
+                [
+                    f"https://exiftool.org/exiftool-{exif_ver}_64.zip",
+                    f"https://sourceforge.net/projects/exiftool/files/exiftool-{exif_ver}_64.zip/download",
+                ],
+                et_zip,
+            )
             with zipfile.ZipFile(et_zip) as zf:
                 zf.extractall(dl / "et")
             et_exes = list((dl / "et").rglob("exiftool*.exe"))
