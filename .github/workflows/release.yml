@@ -19,13 +19,16 @@ jobs:
           python-version: "3.12"
       - name: Install Reclaim & PyInstaller
         run: pip install -e ".[dev,packaging]"
+      - name: Download & stage bundled Windows tools (ADB, FFmpeg essentials, ExifTool)
+        run: |
+          python packaging/stage_windows_tools.py
+          python packaging/pin_tools.py
       - name: Run unit tests
         run: pytest -q
       - name: Build Windows one-folder bundle
         run: pyinstaller --noconfirm --clean packaging/reclaim.spec
       - name: Create portable Windows ZIP
-        shell: pwsh
-        run: Compress-Archive -Path dist/Reclaim/* -DestinationPath dist/Reclaim-${{ github.ref_name }}-windows-x64.zip -Force
+        run: python -c "import shutil; shutil.make_archive('dist/Reclaim-${{ github.ref_name }}-windows-x64', 'zip', 'dist', 'Reclaim')"
       - uses: actions/upload-artifact@v4
         with:
           name: reclaim-windows-x64
