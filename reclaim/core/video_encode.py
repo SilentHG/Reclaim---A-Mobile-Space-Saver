@@ -180,7 +180,9 @@ def encode_video(
 
     if force_backend is not None:
         backend = force_backend
-        _, cpu_fallback, _ = select_video_backend(hw_report, profile, probe)
+        sel_primary, cpu_fallback, _ = select_video_backend(hw_report, profile, probe)
+        if cpu_fallback is None and backend.is_gpu and not sel_primary.is_gpu:
+            cpu_fallback = sel_primary
     else:
         backend, cpu_fallback, _reason = select_video_backend(hw_report, profile, probe)
 

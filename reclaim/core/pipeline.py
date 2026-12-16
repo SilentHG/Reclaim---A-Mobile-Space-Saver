@@ -449,6 +449,10 @@ class CompressionPipeline:
     ) -> None:
         if not self.progress_cb:
             return
+        gpu_pct = None
+        if self._gpu_monitor and self._gpu_monitor.available:
+            g_tot, _ = self._gpu_monitor.sample()
+            gpu_pct = g_tot
         with self._state_lock:
             completed = self._done_files + self._skipped_files + self._failed_files
             remaining = max(0, self._total_files - completed)
@@ -465,10 +469,6 @@ class CompressionPipeline:
                 if self._processed_bytes > 0
                 else 0.0
             )
-            gpu_pct = None
-            if self._gpu_monitor and self._gpu_monitor.available:
-                g_tot, _ = self._gpu_monitor.sample()
-                gpu_pct = g_tot
 
             if self.pause_event.is_set() and not paused_reason and not disconnected:
                 paused_reason = "Paused — click Resume to continue"

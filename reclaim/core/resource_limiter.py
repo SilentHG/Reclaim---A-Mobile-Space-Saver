@@ -141,6 +141,9 @@ class GpuMonitor:
         self._nvml_handle = None
         self._backend = "none"
         self._supports_encode_engine = False
+        self._cache_lock = threading.Lock()
+        self._last_sample_ts = 0.0
+        self._cached_sample: tuple[float | None, float | None] = (None, None)
         self._init_backend()
 
     def _init_backend(self) -> None:
@@ -187,7 +190,16 @@ class GpuMonitor:
         return self._supports_encode_engine
 
     def sample(self) -> tuple[float | None, float | None]:
-        """Return (total_gpu_percent, video_encode_engine_percent)."""
+        """Return (total_gpu_percent, video_encode_engine_percent) with rate-limited caching."""
+        if self._backend == "none":
+            return None, None
+        ttl = 3.0 if self._backend == "windows_perf" else 0.5
+        now = time.monotonic()
+        with self._cache_lock:
+            if self._last_sample_ts > 0.0 and (now - self._last_sample_ts) < ttl:
+                return self._cached_sample
+
+        result: tuple[float | None, float | None] = (None, None)
         if self._nvml_ready and self._nvml_handle is not None:
             try:
                 import pynvml
@@ -199,23 +211,27 @@ class GpuMonitor:
                     enc = float(enc_util)
                 except Exception:
                     enc = None
-                return total, enc
+                result = (total, enc)
             except Exception:
-                return None, None
-
-        if self._backend.startswith("sysfs:"):
+                result = (None, None)
+        elif self._backend.startswith("sysfs:"):
             from pathlib import Path
 
             try:
                 val = float(Path(self._backend[6:]).read_text(encoding="utf-8").strip())
-                return val, None
+                result = (val, None)
             except Exception:
-                return None, None
+                result = (None, None)
+        elif self._backend == "windows_perf":
+            result = self._sample_windows_gpu_engine()
+            if result == (None, None):
+                # Headless VM / no GPU performance counters available: disable to avoid repeated PowerShell spawns
+                self._backend = "none"
 
-        if self._backend == "windows_perf":
-            return self._sample_windows_gpu_engine()
-
-        return None, None
+        with self._cache_lock:
+            self._cached_sample = result
+            self._last_sample_ts = time.monotonic()
+        return result
 
     @staticmethod
     def _sample_windows_gpu_engine() -> tuple[float | None, float | None]:

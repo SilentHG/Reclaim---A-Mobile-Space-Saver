@@ -183,6 +183,34 @@ def test_video_encode_mocked_gpu_failure_falls_back_to_cpu(tmp_path: Path) -> No
     assert "NVENC session limit" in res.fallback_reason
     assert prog_events
 
+    # Also verify forced GPU backend falls back to CPU on CPU-only hosts (e.g. Linux CI runners)
+    hw_cpu_only = HardwareProbeReport(
+        ffmpeg_path="ffmpeg",
+        probed_at=time.time(),
+        results=[
+            EncoderProbeResult("libx265", "cpu", "hevc", "CPU H.265 (libx265)", False, True, True),
+        ],
+    )
+    from reclaim.core.encoders import NvencHevcBackend
+
+    out_vid2 = tmp_path / "out2.mp4"
+    with (
+        patch("reclaim.core.video_encode.subprocess.Popen", side_effect=_FakePopen),
+        patch("reclaim.core.video_encode.apply_below_normal_priority"),
+    ):
+        res_cpu = encode_video(
+            in_vid,
+            out_vid2,
+            probe,
+            prof,
+            hw_cpu_only,
+            ffmpeg_path=Path("ffmpeg"),
+            force_backend=NvencHevcBackend(),
+        )
+    assert res_cpu.success
+    assert res_cpu.encoder_name == "libx265"
+    assert res_cpu.used_cpu_fallback is True
+
 
 def test_verify_video_mocked_pass_and_failure_checks(tmp_path: Path) -> None:
     orig = tmp_path / "orig.mp4"
@@ -289,6 +317,21 @@ def test_duty_cycle_limiter_suspends_and_guarantees_resume() -> None:
     assert fake_proc.resume.called
     set_host_keep_awake(True)
     set_host_keep_awake(False)
+
+    # Headless Windows (windows_perf returning no counters) must auto-disable after first probe
+    mon = GpuMonitor.__new__(GpuMonitor)
+    mon._nvml_ready = False
+    mon._nvml_handle = None
+    mon._backend = "windows_perf"
+    mon._supports_encode_engine = True
+    mon._cache_lock = threading.Lock()
+    mon._last_sample_ts = 0.0
+    mon._cached_sample = (None, None)
+    with patch.object(GpuMonitor, "_sample_windows_gpu_engine", return_value=(None, None)) as m_win:
+        assert mon.sample() == (None, None)
+        assert not mon.available
+        assert mon.sample() == (None, None)
+        assert m_win.call_count == 1
 
 
 def test_archive_retention_pruning(tmp_path: Path) -> None:
