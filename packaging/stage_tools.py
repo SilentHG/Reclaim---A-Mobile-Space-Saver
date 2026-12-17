@@ -23,7 +23,10 @@ PLATFORM_TOOLS_URLS = {
     "linux": "https://dl.google.com/android/repository/platform-tools-latest-linux.zip",
     "macos": "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip",
 }
-FFMPEG_WIN_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+FFMPEG_WIN_URLS = [
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+    "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+]
 FFMPEG_LINUX_URL = (
     "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/"
     "ffmpeg-master-latest-linux64-gpl.tar.xz"
@@ -134,7 +137,7 @@ def main() -> int:
         # 2. FFmpeg + FFprobe & ExifTool (platform-specific)
         if plat == "windows":
             ff_zip = dl / "ffmpeg.zip"
-            _curl_download(FFMPEG_WIN_URL, ff_zip)
+            _curl_download_any(FFMPEG_WIN_URLS, ff_zip)
             with zipfile.ZipFile(ff_zip) as zf:
                 zf.extractall(dl / "ff")
             for exe in ("ffmpeg.exe", "ffprobe.exe"):
