@@ -2,6 +2,12 @@
 
 All notable changes to **Reclaim** are documented in this file.
 
+## [0.1.2] — 2026-12-17
+- Blocked accidental mouse-wheel changes on dropdowns, number boxes, and sliders while scrolling pages; disabled `AV1` in the codec dropdown until `Allow AV1 codec` is ticked.
+- Removed blank `+/-` spinbox arrows for cleaner numeric fields and fixed sidebar hover text-flicker/hiding across light and dark themes.
+- Replaced squished live log/queue boxes on Step 6 with a draggable splitter + full-height **Live files** (no longer capped at 200; newest active files shown at the top) and **Live log** tabs (with Auto-scroll & Copy).
+- Made all columns freely resizable (`Interactive`) with hover tooltips across Media, Progress, Results, and Diagnostics tables.
+
 ## [0.1.1] — 2026-12-17
 - Added opt-in **Include Ultra HDR / gain-map photos** setting in Step 3 → Advanced (and `--include-ultra-hdr` CLI flag) to convert Android 14+ Ultra HDR photos to clean SDR JPEGs while preserving EXIF/GPS/date and stripping stale gain-map/MPF tags.
 - Updated Ultra HDR skip message to direct users to the new Advanced toggle.
