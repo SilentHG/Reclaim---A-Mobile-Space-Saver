@@ -2,6 +2,10 @@
 
 All notable changes to **Reclaim** are documented in this file.
 
+## [0.1.1] — 2026-12-17
+- Added opt-in **Include Ultra HDR / gain-map photos** setting in Step 3 → Advanced (and `--include-ultra-hdr` CLI flag) to convert Android 14+ Ultra HDR photos to clean SDR JPEGs while preserving EXIF/GPS/date and stripping stale gain-map/MPF tags.
+- Updated Ultra HDR skip message to direct users to the new Advanced toggle.
+
 ## [0.1.0] — 2026-12-16
 
 ### Phase 1 — Device Layer & CLI Scan
