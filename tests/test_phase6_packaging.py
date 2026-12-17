@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 from reclaim import __app_name__, __version__
@@ -37,4 +38,5 @@ def test_tools_manifest_has_all_required_binaries() -> None:
         assert meta["linux_relpath"]
         assert meta["license"]
     assert __app_name__ == "Reclaim"
-    assert __version__ == "0.1.0"
+    pyproject = tomllib.loads((Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8"))
+    assert __version__ == pyproject["project"]["version"]
