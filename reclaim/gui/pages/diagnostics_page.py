@@ -39,8 +39,15 @@ class DiagnosticsPage(QWidget):
 
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Component", "Status", "Details", "Next Step"])
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
+        dhdr = self.table.horizontalHeader()
+        dhdr.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        dhdr.setStretchLastSection(True)
+        self.table.setColumnWidth(0, 150)
+        self.table.setColumnWidth(1, 80)
+        self.table.setColumnWidth(2, 340)
+        self.table.setColumnWidth(3, 280)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         root.addWidget(self.table, 1)
 

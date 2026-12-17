@@ -164,7 +164,8 @@ class QualityPage(QWidget):
         self.codec_combo = QComboBox()
         self.codec_combo.addItem("H.265 / HEVC (default)", "hevc")
         self.codec_combo.addItem("H.264 (maximum compatibility)", "h264")
-        self.codec_combo.addItem("AV1 (opt-in; requires toggle below)", "av1")
+        self.codec_combo.addItem("AV1 (enable 'Allow AV1' below)", "av1")
+        self._set_av1_option_enabled(False)
         self.codec_combo.currentIndexChanged.connect(self._sync_profile_from_ui)
         cust_form.addRow("Video codec:", self.codec_combo)
 
@@ -361,7 +362,20 @@ class QualityPage(QWidget):
 
         self._sync_profile_from_ui()
 
+    def _set_av1_option_enabled(self, enabled: bool) -> None:
+        model = self.codec_combo.model()
+        idx_av1 = self.codec_combo.findData("av1")
+        if idx_av1 >= 0 and hasattr(model, "item"):
+            item = model.item(idx_av1)
+            if item is not None:
+                item.setEnabled(enabled)
+        if not enabled and self.codec_combo.currentData() == "av1":
+            self.codec_combo.blockSignals(True)
+            self.codec_combo.setCurrentIndex(0)
+            self.codec_combo.blockSignals(False)
+
     def _on_av1_toggled(self, checked: bool) -> None:
+        self._set_av1_option_enabled(checked)
         if checked:
             QMessageBox.information(self, "AV1 Compatibility Note", AV1_COMPATIBILITY_WARNING)
         self._sync_profile_from_ui()

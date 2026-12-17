@@ -38,6 +38,7 @@ from reclaim.gui.pages.progress_page import ProgressPage
 from reclaim.gui.pages.quality_page import QualityPage
 from reclaim.gui.pages.results_page import ResultsPage
 from reclaim.gui.pages.review_page import ReviewPage
+from reclaim.gui.theme import polish_input_widgets
 from reclaim.gui.widgets import AboutDialog, BeforeAfterDialog
 from reclaim.gui.workers import (
     DeviceRefreshWorker,
@@ -94,6 +95,7 @@ class ReclaimMainWindow(QMainWindow):
         self._pipeline_worker: PipelineWorker | None = None
 
         self._build_ui()
+        polish_input_widgets(self)
         self._restore_ui_preferences()
 
         if auto_start_probes:
@@ -138,7 +140,8 @@ class ReclaimMainWindow(QMainWindow):
         self.sidebar = QListWidget()
         self.sidebar.setObjectName("SidebarList")
         self.sidebar.setFixedWidth(210)
-        self.sidebar.setSpacing(2)
+        self.sidebar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.sidebar.setMouseTracking(True)
         for label in (
             "1. Connect",
             "2. Choose media",

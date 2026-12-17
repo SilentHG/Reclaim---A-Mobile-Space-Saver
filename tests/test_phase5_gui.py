@@ -5,10 +5,14 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
+from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QHeaderView
 
 from reclaim.core.db import Database
 from reclaim.core.device_scan import SelectionModel
+from reclaim.core.pipeline import ProgressSnapshot
+from reclaim.core.profiles import ResourceLimits
 from reclaim.core.types import MediaType, RemoteFile
 from reclaim.gui.main_window import ReclaimMainWindow
 from reclaim.gui.models import MediaFileTableModel
@@ -153,4 +157,54 @@ def test_basic_and_advanced_toggle_and_cloud_wizard_gate(qtbot, tmp_path: Path) 
     qtbot.waitUntil(lambda: win.stack.currentIndex() == win.IDX_RESULTS, timeout=15000)
     assert win.results_page.tbl_done.rowCount() == 1
     assert bool(win.sidebar.item(win.IDX_MEDIA).flags() & Qt.ItemFlag.ItemIsEnabled)
+
+    # UI polish assertions: no spinbox +/- buttons, wheel scrolling never mutates values,
+    # interactive resizable columns on Media/Progress/Results, and live queue > 200 files
+    assert win.quality_page.spin_min_photo_kb.buttonSymbols() == QAbstractSpinBox.ButtonSymbols.NoButtons
+    before_kb = win.quality_page.spin_min_photo_kb.value()
+    wheel = QWheelEvent(
+        QPointF(5, 5),
+        QPointF(5, 5),
+        QPoint(0, 0),
+        QPoint(0, 120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(win.quality_page.spin_min_photo_kb, wheel)
+    assert win.quality_page.spin_min_photo_kb.value() == before_kb
+
+    before_codec = win.quality_page.codec_combo.currentIndex()
+    QApplication.sendEvent(win.quality_page.codec_combo, wheel)
+    assert win.quality_page.codec_combo.currentIndex() == before_codec
+
+    assert win.results_page.tbl_done.horizontalHeader().sectionResizeMode(0) == QHeaderView.ResizeMode.Interactive
+    assert win.media_page.table.horizontalHeader().sectionResizeMode(1) == QHeaderView.ResizeMode.Interactive
+    assert win.progress_page.queue_table.horizontalHeader().sectionResizeMode(0) == QHeaderView.ResizeMode.Interactive
+
+    # Verify live files table never gets stuck at first 200 files (newest prepended at row 0)
+    win.progress_page.reset_for_run(250, ResourceLimits())
+    for i in range(250):
+        win.progress_page.update_progress(
+            ProgressSnapshot(
+                run_id="r1",
+                total_files=250,
+                done_files=i,
+                skipped_files=0,
+                failed_files=0,
+                remaining_files=250 - i,
+                total_bytes=250_000_000,
+                processed_bytes=i * 1_000_000,
+                overall_percent=(i / 250.0) * 100.0,
+                bytes_saved_so_far=i * 400_000,
+                eta_seconds=10.0,
+                current_file_name=f"IMG_{i:04d}.jpg",
+                current_file_folder="/sdcard/DCIM/Camera",
+                current_file_size=1_000_000,
+                current_stage="DONE",
+            )
+        )
+    assert win.progress_page.queue_table.rowCount() == 250
+    assert win.progress_page.queue_table.item(0, 0).text() == "IMG_0249.jpg"
     win.close()

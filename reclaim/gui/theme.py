@@ -1,9 +1,52 @@
-"""Adaptive light/dark modern stylesheet for Reclaim PySide6 GUI."""
+"""Adaptive light/dark modern stylesheet and UX polish helpers for Reclaim PySide6 GUI."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QSlider,
+    QWidget,
+)
+
+
+class _NoWheelOnInputsFilter(QObject):
+    """Ignore mouse-wheel events on combo boxes, spinboxes, and sliders so scrolling pages never mutates values."""
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
+        if event.type() == QEvent.Type.Wheel and isinstance(
+            watched, (QComboBox, QAbstractSpinBox, QSlider)
+        ):
+            event.ignore()
+            return True
+        return super().eventFilter(watched, event)
+
+
+_WHEEL_FILTER: _NoWheelOnInputsFilter | None = None
+
+
+def _get_wheel_filter() -> _NoWheelOnInputsFilter:
+    global _WHEEL_FILTER
+    if _WHEEL_FILTER is None:
+        _WHEEL_FILTER = _NoWheelOnInputsFilter()
+    return _WHEEL_FILTER
+
+
+def polish_input_widgets(root: QWidget) -> None:
+    """Apply clean numeric box styling (no blank +/- buttons) and block accidental wheel changes."""
+    wf = _get_wheel_filter()
+    for w in root.findChildren(QAbstractSpinBox):
+        w.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        w.installEventFilter(wf)
+    for w in root.findChildren(QComboBox):
+        w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        w.installEventFilter(wf)
+    for w in root.findChildren(QSlider):
+        w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        w.installEventFilter(wf)
 
 
 def is_dark_mode(app: QApplication | None = None) -> bool:
@@ -18,27 +61,37 @@ def is_dark_mode(app: QApplication | None = None) -> bool:
 
 def build_stylesheet(dark: bool) -> str:
     if dark:
-        bg = "#141820"
-        surface = "#1c222d"
-        surface_alt = "#222938"
-        border = "#2e3748"
+        bg = "#12161f"
+        surface = "#1a202c"
+        surface_alt = "#222a3a"
+        hover_bg = "#283246"
+        border = "#2f3a4f"
         text = "#edf2f7"
         subtle = "#9aa7b8"
+        disabled_text = "#5b677a"
         accent = "#3b82f6"
         accent_hover = "#2563eb"
-        accent_soft = "rgba(59, 130, 246, 0.16)"
+        accent_soft = "#1d2d4a"
+        accent_text = "#93c5fd"
         danger = "#ef4444"
+        scroll_thumb = "#3a475f"
+        scroll_hover = "#4d5e7c"
     else:
-        bg = "#f5f7fb"
+        bg = "#f4f6fb"
         surface = "#ffffff"
-        surface_alt = "#edf1f7"
-        border = "#d8e0ec"
+        surface_alt = "#eef2f8"
+        hover_bg = "#e4ebf6"
+        border = "#d5deec"
         text = "#162032"
-        subtle = "#5c6b80"
+        subtle = "#5b6a80"
+        disabled_text = "#9aa7b8"
         accent = "#2563eb"
         accent_hover = "#1d4ed8"
-        accent_soft = "rgba(37, 99, 235, 0.10)"
+        accent_soft = "#dbeafe"
+        accent_text = "#1d4ed8"
         danger = "#dc2626"
+        scroll_thumb = "#c1cde0"
+        scroll_hover = "#9eb0cc"
 
     return f"""
     QMainWindow, QDialog {{
@@ -54,6 +107,9 @@ def build_stylesheet(dark: bool) -> str:
     QWidget {{
         color: {text};
     }}
+    QCheckBox {{
+        spacing: 8px;
+    }}
     QCheckBox::indicator, QRadioButton::indicator {{
         width: 16px;
         height: 16px;
@@ -63,14 +119,20 @@ def build_stylesheet(dark: bool) -> str:
         border-radius: 4px;
         background-color: {surface};
     }}
-    QCheckBox::indicator:checked {{
+    QCheckBox::indicator:hover {{
         border-color: {accent};
+    }}
+    QCheckBox::indicator:checked {{
+        border: 2px solid {accent};
         background-color: {accent};
     }}
     QRadioButton::indicator {{
         border: 1.5px solid {border};
         border-radius: 9px;
         background-color: {surface};
+    }}
+    QRadioButton::indicator:hover {{
+        border-color: {accent};
     }}
     QRadioButton::indicator:checked {{
         border: 5px solid {accent};
@@ -98,6 +160,7 @@ def build_stylesheet(dark: bool) -> str:
         border: 1px solid {accent};
         border-radius: 8px;
     }}
+    /* Sidebar: solid colours for every state so hover/focus transitions never hide or flicker text */
     QListWidget#SidebarList {{
         background-color: {surface};
         border: none;
@@ -106,20 +169,29 @@ def build_stylesheet(dark: bool) -> str:
         outline: none;
     }}
     QListWidget#SidebarList::item {{
-        padding: 10px 12px;
+        background-color: transparent;
+        color: {subtle};
+        padding: 10px 14px;
         margin: 2px 0px;
         border-radius: 8px;
-        color: {subtle};
         font-weight: 500;
     }}
     QListWidget#SidebarList::item:hover {{
-        background-color: {surface_alt};
+        background-color: {hover_bg};
         color: {text};
     }}
-    QListWidget#SidebarList::item:selected {{
+    QListWidget#SidebarList::item:selected,
+    QListWidget#SidebarList::item:selected:active,
+    QListWidget#SidebarList::item:selected:!active,
+    QListWidget#SidebarList::item:selected:hover {{
         background-color: {accent_soft};
-        color: {accent};
+        color: {accent_text};
         font-weight: 700;
+    }}
+    QListWidget#SidebarList::item:disabled,
+    QListWidget#SidebarList::item:disabled:hover {{
+        background-color: transparent;
+        color: {disabled_text};
     }}
     QGroupBox {{
         background-color: {surface};
@@ -137,6 +209,7 @@ def build_stylesheet(dark: bool) -> str:
     }}
     QPushButton {{
         background-color: {surface};
+        color: {text};
         border: 1px solid {border};
         border-radius: 7px;
         padding: 6px 14px;
@@ -144,11 +217,12 @@ def build_stylesheet(dark: bool) -> str:
         font-weight: 500;
     }}
     QPushButton:hover {{
-        background-color: {surface_alt};
+        background-color: {hover_bg};
         border-color: {accent};
     }}
     QPushButton:disabled {{
-        opacity: 0.45;
+        color: {disabled_text};
+        border-color: {border};
     }}
     QPushButton#PrimaryButton {{
         background-color: {accent};
@@ -164,7 +238,7 @@ def build_stylesheet(dark: bool) -> str:
     QPushButton#PrimaryButton:disabled {{
         background-color: {border};
         border-color: {border};
-        color: {subtle};
+        color: {disabled_text};
     }}
     QPushButton#DangerButton {{
         background-color: transparent;
@@ -178,6 +252,7 @@ def build_stylesheet(dark: bool) -> str:
     }}
     QPushButton#PillButton {{
         background-color: {surface};
+        color: {text};
         border: 1px solid {border};
         border-radius: 14px;
         padding: 4px 12px;
@@ -186,7 +261,7 @@ def build_stylesheet(dark: bool) -> str:
     QPushButton#PillButton:hover {{
         background-color: {accent_soft};
         border-color: {accent};
-        color: {accent};
+        color: {accent_text};
     }}
     QPushButton#PillButton[active="true"] {{
         background-color: {accent};
@@ -194,33 +269,69 @@ def build_stylesheet(dark: bool) -> str:
         color: #ffffff;
         font-weight: 600;
     }}
-    QListWidget#SidebarList::item:disabled {{
-        color: {border};
-    }}
-    QLineEdit, QComboBox, QSpinBox {{
+    /* Clean numeric & text inputs with no empty +/- arrow boxes */
+    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
         background-color: {surface};
+        color: {text};
         border: 1px solid {border};
         border-radius: 6px;
-        padding: 5px 8px;
+        padding: 5px 10px;
         min-height: 20px;
     }}
-    QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{
+    QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{
         border-color: {accent};
+    }}
+    QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
+        width: 0px;
+        height: 0px;
+        border: none;
+    }}
+    QComboBox::drop-down {{
+        subcontrol-origin: padding;
+        subcontrol-position: top right;
+        width: 24px;
+        border-left: 1px solid {border};
+        border-top-right-radius: 6px;
+        border-bottom-right-radius: 6px;
+    }}
+    QComboBox QAbstractItemView {{
+        background-color: {surface};
+        color: {text};
+        border: 1px solid {border};
+        selection-background-color: {accent_soft};
+        selection-color: {accent_text};
+        outline: none;
     }}
     QTableView, QTreeWidget, QTableWidget, QPlainTextEdit {{
         background-color: {surface};
         alternate-background-color: {surface_alt};
+        color: {text};
         border: 1px solid {border};
         border-radius: 8px;
         gridline-color: {border};
+        selection-background-color: {accent_soft};
+        selection-color: {accent_text};
     }}
     QHeaderView::section, QTableCornerButton::section {{
         background-color: {surface_alt};
         color: {subtle};
         border: none;
+        border-right: 1px solid {border};
         border-bottom: 1px solid {border};
-        padding: 6px 8px;
+        padding: 6px 10px;
         font-weight: 600;
+    }}
+    QHeaderView::section:hover {{
+        background-color: {hover_bg};
+        color: {text};
+    }}
+    QSplitter::handle {{
+        background-color: {border};
+        border-radius: 2px;
+        margin: 2px;
+    }}
+    QSplitter::handle:hover {{
+        background-color: {accent};
     }}
     QTabWidget::pane {{
         background-color: {surface};
@@ -235,26 +346,62 @@ def build_stylesheet(dark: bool) -> str:
         border-bottom: none;
         border-top-left-radius: 6px;
         border-top-right-radius: 6px;
-        padding: 6px 14px;
+        padding: 7px 16px;
         margin-right: 3px;
         font-weight: 500;
     }}
+    QTabBar::tab:hover {{
+        background-color: {hover_bg};
+        color: {text};
+    }}
     QTabBar::tab:selected {{
         background-color: {surface};
-        color: {accent};
+        color: {accent_text};
         font-weight: 700;
     }}
     QProgressBar {{
         background-color: {surface_alt};
+        color: {text};
         border: 1px solid {border};
         border-radius: 7px;
         text-align: center;
-        min-height: 18px;
+        min-height: 20px;
         font-weight: 600;
     }}
     QProgressBar::chunk {{
         background-color: {accent};
         border-radius: 6px;
+    }}
+    QScrollBar:vertical {{
+        background: transparent;
+        width: 10px;
+        margin: 2px;
+    }}
+    QScrollBar::handle:vertical {{
+        background: {scroll_thumb};
+        border-radius: 4px;
+        min-height: 28px;
+    }}
+    QScrollBar::handle:vertical:hover {{
+        background: {scroll_hover};
+    }}
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+        width: 0px;
+        height: 0px;
+    }}
+    QScrollBar:horizontal {{
+        background: transparent;
+        height: 10px;
+        margin: 2px;
+    }}
+    QScrollBar::handle:horizontal {{
+        background: {scroll_thumb};
+        border-radius: 4px;
+        min-width: 28px;
+    }}
+    QScrollBar::handle:horizontal:hover {{
+        background: {scroll_hover};
     }}
     """
 
@@ -262,3 +409,4 @@ def build_stylesheet(dark: bool) -> str:
 def apply_reclaim_theme(app: QApplication) -> None:
     app.setStyle("Fusion")
     app.setStyleSheet(build_stylesheet(is_dark_mode(app)))
+    app.installEventFilter(_get_wheel_filter())

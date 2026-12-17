@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -54,9 +55,9 @@ class ResultsPage(QWidget):
 
         # Tabs: Processed | Skipped | Failed
         self.tabs = QTabWidget()
-        self.tbl_done = self._make_table(["File", "Before", "After", "Saved", "Encoder"])
-        self.tbl_skipped = self._make_table(["File", "Size", "Reason"])
-        self.tbl_failed = self._make_table(["File", "Error"])
+        self.tbl_done = self._make_table(["File", "Before", "After", "Saved", "Encoder"], [420, 95, 95, 95, 140])
+        self.tbl_skipped = self._make_table(["File", "Size", "Reason"], [420, 95, 340])
+        self.tbl_failed = self._make_table(["File", "Error"], [380, 460])
         self.tabs.addTab(self.tbl_done, "Processed (0)")
         self.tabs.addTab(self.tbl_skipped, "Skipped (0)")
         self.tabs.addTab(self.tbl_failed, "Failed (0)")
@@ -90,14 +91,27 @@ class ResultsPage(QWidget):
         root.addLayout(btn_row)
 
     @staticmethod
-    def _make_table(headers: list[str]) -> QTableWidget:
+    def _make_table(headers: list[str], widths: list[int] | None = None) -> QTableWidget:
         tbl = QTableWidget(0, len(headers))
         tbl.setHorizontalHeaderLabels(headers)
         tbl.verticalHeader().setVisible(False)
         tbl.setAlternatingRowColors(True)
-        tbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        tbl.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        tbl.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        tbl.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        tbl.setWordWrap(False)
+        hdr = tbl.horizontalHeader()
+        hdr.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        hdr.setStretchLastSection(True)
+        if widths:
+            for col, w in enumerate(widths):
+                tbl.setColumnWidth(col, w)
         return tbl
+
+    @staticmethod
+    def _item(text: str) -> QTableWidgetItem:
+        it = QTableWidgetItem(text)
+        it.setToolTip(text)
+        return it
 
     def set_report(self, report: RunReport) -> None:
         self._report = report
@@ -121,26 +135,26 @@ class ResultsPage(QWidget):
         self.btn_restore.setEnabled(bool(report.done_files and report.mode == "replace" and report.archive_root))
         self.btn_cloud_csv.setEnabled(bool(report.replaced_paths))
 
-        # Populate tables
+        # Populate tables (every cell carries a full-text tooltip for long paths/errors)
         self.tbl_done.setRowCount(len(report.done_files))
         for i, r in enumerate(report.done_files):
             saved = max(0, r.bytes_before - r.bytes_after)
-            self.tbl_done.setItem(i, 0, QTableWidgetItem(r.path))
-            self.tbl_done.setItem(i, 1, QTableWidgetItem(format_bytes(r.bytes_before)))
-            self.tbl_done.setItem(i, 2, QTableWidgetItem(format_bytes(r.bytes_after)))
-            self.tbl_done.setItem(i, 3, QTableWidgetItem(format_bytes(saved)))
-            self.tbl_done.setItem(i, 4, QTableWidgetItem(r.encoder_used))
+            self.tbl_done.setItem(i, 0, self._item(r.path))
+            self.tbl_done.setItem(i, 1, self._item(format_bytes(r.bytes_before)))
+            self.tbl_done.setItem(i, 2, self._item(format_bytes(r.bytes_after)))
+            self.tbl_done.setItem(i, 3, self._item(format_bytes(saved)))
+            self.tbl_done.setItem(i, 4, self._item(r.encoder_used))
 
         self.tbl_skipped.setRowCount(len(report.skipped_files))
         for i, r in enumerate(report.skipped_files):
-            self.tbl_skipped.setItem(i, 0, QTableWidgetItem(r.path))
-            self.tbl_skipped.setItem(i, 1, QTableWidgetItem(format_bytes(r.bytes_before)))
-            self.tbl_skipped.setItem(i, 2, QTableWidgetItem(format_skip_reason(r.skip_reason)))
+            self.tbl_skipped.setItem(i, 0, self._item(r.path))
+            self.tbl_skipped.setItem(i, 1, self._item(format_bytes(r.bytes_before)))
+            self.tbl_skipped.setItem(i, 2, self._item(format_skip_reason(r.skip_reason)))
 
         self.tbl_failed.setRowCount(len(report.failed_files))
         for i, r in enumerate(report.failed_files):
-            self.tbl_failed.setItem(i, 0, QTableWidgetItem(r.path))
-            self.tbl_failed.setItem(i, 1, QTableWidgetItem(r.error))
+            self.tbl_failed.setItem(i, 0, self._item(r.path))
+            self.tbl_failed.setItem(i, 1, self._item(r.error))
 
         self.tabs.setTabText(0, f"Processed ({len(report.done_files)})")
         self.tabs.setTabText(1, f"Skipped ({len(report.skipped_files)})")
