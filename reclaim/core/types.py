@@ -198,6 +198,7 @@ class MediaProbeInfo:
     is_motion_photo: bool = False
     is_ultra_hdr: bool = False
     has_depth_or_mpf: bool = False
+    has_explicit_depth: bool = False
     has_trailing_data: bool = False
     trailing_bytes: int = 0
     is_panorama_360: bool = False

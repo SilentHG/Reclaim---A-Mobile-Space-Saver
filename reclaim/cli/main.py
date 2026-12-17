@@ -82,6 +82,8 @@ def _profile_from_args(args: argparse.Namespace):
         profile.settle_window_days = args.settle_days
     if getattr(args, "include_hdr", False):
         profile.include_hdr = True
+    if getattr(args, "include_ultra_hdr", False):
+        profile.include_ultra_hdr_photos = True
     if getattr(args, "allow_av1", False):
         profile.allow_av1 = True
         profile.video_codec = "av1"
@@ -428,6 +430,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--accept-cloud-duplicates", action="store_true")
         p.add_argument("--settle-days", type=int, default=None)
         p.add_argument("--include-hdr", action="store_true")
+        p.add_argument(
+            "--include-ultra-hdr",
+            action="store_true",
+            help="Include Ultra HDR / gain-map photos (converts to standard SDR; gain map removed).",
+        )
         p.add_argument("--allow-av1", action="store_true")
         p.add_argument("--reprocess", action="store_true", help="Allow re-compressing files already processed by Reclaim.")
         if name == "plan":

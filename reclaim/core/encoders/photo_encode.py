@@ -56,14 +56,18 @@ def compute_expected_photo_dimensions(
 
 
 def _copy_metadata_with_exiftool(
-    src: Path, dst: Path, exiftool_path: Path, resized: bool
+    src: Path,
+    dst: Path,
+    exiftool_path: Path,
+    resized: bool,
+    strip_ultra_hdr: bool = False,
 ) -> bool:
     """Copy EXIF/XMP/ICC/IPTC via persistent ExifTool pool (40-80x faster than spawning per photo)."""
     try:
         from reclaim.core.exiftool_pool import get_exiftool_pool
 
         pool = get_exiftool_pool(exiftool_path, max_workers=min(6, max(2, (os.cpu_count() or 4) // 2)))
-        if pool.copy_metadata(src, dst, resized=resized):
+        if pool.copy_metadata(src, dst, resized=resized, strip_ultra_hdr=strip_ultra_hdr):
             return True
     except Exception:
         pass
@@ -81,6 +85,8 @@ def _copy_metadata_with_exiftool(
     ]
     if resized:
         cmd.extend(["-ExifImageWidth=", "-ExifImageHeight="])
+    if strip_ultra_hdr:
+        cmd.extend(["-XMP-hdrgm:all=", "-XMP-Container:all=", "-MPF:all="])
     cmd.append(str(dst))
     try:
         proc = subprocess.run(
@@ -135,6 +141,13 @@ def encode_photo(
             icc_profile = img.info.get("icc_profile")
             raw_exif = img.info.get("exif")
             raw_xmp = img.info.get("xmp")
+            is_uhdr_xmp = bool(
+                raw_xmp and (b"hdrgm:" in raw_xmp or b"GainMap" in raw_xmp)
+            )
+            strip_ultra_hdr = bool(profile.include_ultra_hdr_photos or is_uhdr_xmp)
+            if strip_ultra_hdr and is_uhdr_xmp:
+                # Drop stale gain-map/Container XMP when converting Ultra HDR to clean SDR
+                raw_xmp = None
 
             target_w, target_h = compute_expected_photo_dimensions(
                 orig_w, orig_h, profile.photo_max_long_edge
@@ -234,7 +247,9 @@ def encode_photo(
         res = resolve_tool("exiftool")
         et_path = res.path
     if et_path and et_path.is_file() and target_ext in (".jpg", ".jpeg", ".heic", ".heif", ".webp"):
-        used_exiftool = _copy_metadata_with_exiftool(src, dst, et_path, resized=resized)
+        used_exiftool = _copy_metadata_with_exiftool(
+            src, dst, et_path, resized=resized, strip_ultra_hdr=strip_ultra_hdr
+        )
 
     return PhotoEncodeResult(
         success=True,

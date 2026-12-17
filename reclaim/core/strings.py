@@ -22,6 +22,11 @@ HDR10_PLUS_WARNING = (
     "Warning: HDR10+ dynamic metadata will be lost during re-encoding; static HDR10 metadata "
     "will be preserved instead."
 )
+ULTRA_HDR_PHOTO_WARNING = (
+    "Warning: Compressing Ultra HDR / gain-map photos converts them to standard SDR photos. "
+    "All EXIF, GPS, and capture dates are preserved, but the HDR brightness boost (gain map) "
+    "will be removed."
+)
 HEIC_CONVERSION_WARNING = (
     "Warning: Converting HEIC to JPEG changes the filename and path. "
     "Cloud backup apps may treat the converted file as a brand-new photo and upload a duplicate."
@@ -104,7 +109,7 @@ SKIP_REASON_LABELS: dict[str, str] = {
     "recently_modified": "Skipped: recently modified or still being written",
     "already_processed": "Already compressed by Reclaim",
     "motion_photo": "Skipped: Motion Photo / Live photo (contains embedded video)",
-    "ultra_hdr_gain_map": "Skipped: Ultra HDR / gain-map photo",
+    "ultra_hdr_gain_map": "Ultra HDR / gain-map photo: enable in Advanced to convert to SDR",
     "depth_or_mpf": "Skipped: depth or multi-picture (MPF) photo",
     "trailing_data_jpeg": "Skipped: JPEG contains extra trailing vendor data",
     "panorama_360": "Skipped: 360° / panorama photo sphere",

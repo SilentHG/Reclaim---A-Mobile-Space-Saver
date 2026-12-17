@@ -105,11 +105,18 @@ def evaluate_post_probe_skip(
             return SkipReason.BELOW_MIN_SIZE
         if probe.is_motion_photo:
             return SkipReason.MOTION_PHOTO
-        if probe.is_ultra_hdr:
+        if probe.is_ultra_hdr and not profile.include_ultra_hdr_photos:
             return SkipReason.ULTRA_HDR_GAIN_MAP
-        if probe.has_depth_or_mpf:
+        # Android Ultra HDR JPEGs store the gain map in an MPF APP2 + trailing secondary JPEG;
+        # when the user explicitly opts in, waive MPF/trailing checks unless an explicit depth map exists.
+        allow_uhdr_aux = (
+            probe.is_ultra_hdr
+            and profile.include_ultra_hdr_photos
+            and not probe.has_explicit_depth
+        )
+        if probe.has_depth_or_mpf and not allow_uhdr_aux:
             return SkipReason.DEPTH_OR_MPF
-        if probe.has_trailing_data:
+        if probe.has_trailing_data and not allow_uhdr_aux:
             return SkipReason.TRAILING_DATA_JPEG
         if probe.is_panorama_360:
             return SkipReason.PANORAMA_360

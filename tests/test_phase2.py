@@ -222,11 +222,31 @@ def test_special_photo_detection_zero_false_negatives(tmp_path: Path) -> None:
     mp_xmp.write_bytes(base_bytes[:2] + b"\xff\xe1" + (len(xmp_hdr) + 2).to_bytes(2, "big") + xmp_hdr + base_bytes[2:])
     assert evaluate_post_probe_skip(probe_photo(mp_xmp), profile) == SkipReason.MOTION_PHOTO
 
-    # 3. Ultra HDR / Gain Map
+    # 3. Ultra HDR / Gain Map (with realistic MPF APP2 + trailing gain-map JPEG)
     uhdr = tmp_path / "ultrahdr.jpg"
     gm_xmp = b"<x:xmpmeta><rdf:Description hdrgm:Version=\"1.0\" GainMap=\"1\"/></x:xmpmeta>"
-    uhdr.write_bytes(base_bytes[:2] + b"\xff\xe1" + (len(gm_xmp) + 2).to_bytes(2, "big") + gm_xmp + base_bytes[2:])
-    assert evaluate_post_probe_skip(probe_photo(uhdr), profile) == SkipReason.ULTRA_HDR_GAIN_MAP
+    mpf_hdr = b"MPF\x00" + b"\x00" * 16
+    gain_map_tail = b"\xff\xd8" + b"\x00" * 800 + b"\xff\xd9"
+    uhdr.write_bytes(
+        base_bytes[:2]
+        + b"\xff\xe1" + (len(gm_xmp) + 2).to_bytes(2, "big") + gm_xmp
+        + b"\xff\xe2" + (len(mpf_hdr) + 2).to_bytes(2, "big") + mpf_hdr
+        + base_bytes[2:]
+        + gain_map_tail
+    )
+    uhdr_probe = probe_photo(uhdr)
+    # Safe default OFF: skipped as ULTRA_HDR_GAIN_MAP
+    assert evaluate_post_probe_skip(uhdr_probe, profile) == SkipReason.ULTRA_HDR_GAIN_MAP
+    # Explicit opt-in ON: allowed to convert to clean SDR JPEG (strips gain-map XMP/MPF)
+    prof_uhdr = profile.model_copy(update={"include_ultra_hdr_photos": True})
+    assert evaluate_post_probe_skip(uhdr_probe, prof_uhdr) is None
+    uhdr_out = tmp_path / "ultrahdr_sdr.jpg"
+    enc_uhdr = encode_photo(uhdr, uhdr_out, prof_uhdr)
+    assert enc_uhdr.success, enc_uhdr.error
+    out_uhdr_probe = probe_photo(uhdr_out)
+    assert not out_uhdr_probe.is_ultra_hdr
+    assert not out_uhdr_probe.has_depth_or_mpf
+    assert not out_uhdr_probe.has_trailing_data
 
     # 4. MPF APP2 segment
     mpf = tmp_path / "mpf.jpg"

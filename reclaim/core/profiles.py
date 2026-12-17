@@ -138,6 +138,7 @@ class CompressionProfile(BaseModel):
     # Explicit opt-in Advanced flags (FR-27, FR-28, FR-29: safe defaults OFF)
     include_hdr: bool = False
     allow_hdr10_plus: bool = False
+    include_ultra_hdr_photos: bool = False  # Opt-in: convert Ultra HDR / gain-map photos to SDR
     allow_av1: bool = False
     allow_drop_extra_streams: bool = False
     allow_reprocess: bool = False  # Opt-in: re-compress files already processed in an earlier run

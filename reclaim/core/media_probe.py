@@ -210,6 +210,7 @@ def probe_photo(path: Path) -> MediaProbeInfo:
         info.is_ultra_hdr = True
     if any(pat in scan_slice for pat in _DEPTH_PATTERNS):
         info.has_depth_or_mpf = True
+        info.has_explicit_depth = True
     if any(pat in scan_slice for pat in _PANORAMA_PATTERNS):
         info.is_panorama_360 = True
 
@@ -236,7 +237,10 @@ def probe_photo(path: Path) -> MediaProbeInfo:
             if exif_marker and not info.processed_marker:
                 info.processed_marker = exif_marker
             # Check pillow-heif auxiliary images (gain maps / depth maps in HEIC)
-            if img.info.get("depth_images") or img.info.get("primary") is False:
+            if img.info.get("depth_images"):
+                info.has_depth_or_mpf = True
+                info.has_explicit_depth = True
+            elif img.info.get("primary") is False:
                 info.has_depth_or_mpf = True
             if img.info.get("hdr_gain_map"):
                 info.is_ultra_hdr = True

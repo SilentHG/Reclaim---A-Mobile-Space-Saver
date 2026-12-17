@@ -35,6 +35,7 @@ from reclaim.core.strings import (
     HEIC_CONVERSION_WARNING,
     HONEST_GPU_CPU_NOTICE,
     HONEST_LOSSY_NOTICE,
+    ULTRA_HDR_PHOTO_WARNING,
 )
 from reclaim.core.types import EffortLevel, EncoderMode
 from reclaim.gui.widgets import PresetCard
@@ -220,6 +221,12 @@ class QualityPage(QWidget):
         self.chk_hdr10_plus.toggled.connect(self._on_hdr10_plus_toggled)
         cust_form.addRow(self.chk_hdr10_plus)
 
+        self.chk_ultra_hdr = QCheckBox(
+            "Include Ultra HDR / gain-map photos (converts to standard SDR; HDR boost will be lost)"
+        )
+        self.chk_ultra_hdr.toggled.connect(self._on_ultra_hdr_toggled)
+        cust_form.addRow(self.chk_ultra_hdr)
+
         self.chk_av1 = QCheckBox("Allow AV1 codec (slower; older phones may not play smoothly)")
         self.chk_av1.toggled.connect(self._on_av1_toggled)
         cust_form.addRow(self.chk_av1)
@@ -364,6 +371,11 @@ class QualityPage(QWidget):
             QMessageBox.information(self, "HDR10+ Dynamic Metadata", HDR10_PLUS_WARNING)
         self._sync_profile_from_ui()
 
+    def _on_ultra_hdr_toggled(self, checked: bool) -> None:
+        if checked:
+            QMessageBox.information(self, "Ultra HDR / Gain-Map Photos", ULTRA_HDR_PHOTO_WARNING)
+        self._sync_profile_from_ui()
+
     def _on_heic_toggled(self, checked: bool) -> None:
         if checked:
             QMessageBox.warning(self, "HEIC to JPEG Conversion", HEIC_CONVERSION_WARNING)
@@ -387,6 +399,7 @@ class QualityPage(QWidget):
         self._profile.encoder_mode = EncoderMode(str(self.enc_mode_combo.currentData() or EncoderMode.AUTO.value))
         self._profile.include_hdr = self.chk_hdr.isChecked()
         self._profile.allow_hdr10_plus = self.chk_hdr10_plus.isChecked()
+        self._profile.include_ultra_hdr_photos = self.chk_ultra_hdr.isChecked()
         self._profile.allow_av1 = allow_av1
         self._profile.convert_heic_to_jpeg = self.chk_heic_jpg.isChecked()
         self._profile.allow_drop_extra_streams = self.chk_drop_data.isChecked()

@@ -96,7 +96,13 @@ class ExifToolPool:
         self._closed = False
         atexit.register(self.close_all)
 
-    def copy_metadata(self, src: Path, dst: Path, resized: bool = False) -> bool:
+    def copy_metadata(
+        self,
+        src: Path,
+        dst: Path,
+        resized: bool = False,
+        strip_ultra_hdr: bool = False,
+    ) -> bool:
         if self._closed:
             return False
         worker: _ExifToolWorker | None = None
@@ -125,6 +131,8 @@ class ExifToolPool:
         ]
         if resized:
             args.extend(["-ExifImageWidth=", "-ExifImageHeight="])
+        if strip_ultra_hdr:
+            args.extend(["-XMP-hdrgm:all=", "-XMP-Container:all=", "-MPF:all="])
         args.append(str(dst))
 
         try:
