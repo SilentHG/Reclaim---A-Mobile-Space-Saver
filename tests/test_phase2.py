@@ -332,7 +332,7 @@ def test_pre_pull_and_video_skip_rules() -> None:
     }
     assert evaluate_post_probe_skip(parse_ffprobe_json(dovi_json, 30_000_000), prof_hdr) == SkipReason.DOLBY_VISION
 
-    # Extra data streams skipped unless allowed
+    # Extra data streams skipped unless allowed (unknown stream vs benign Pixel/iPhone telemetry)
     extra_json = {
         "format": {"duration": "10.0", "bit_rate": "15000000"},
         "streams": [
@@ -341,8 +341,31 @@ def test_pre_pull_and_video_skip_rules() -> None:
         ],
     }
     p_extra = parse_ffprobe_json(extra_json, 20_000_000)
+    assert p_extra.data_stream_count == 1 and p_extra.unknown_data_stream_count == 1
     assert evaluate_post_probe_skip(p_extra, profile) == SkipReason.EXTRA_DATA_STREAMS
     assert evaluate_post_probe_skip(p_extra, profile.model_copy(update={"allow_drop_extra_streams": True})) is None
+
+    pixel_json = {
+        "format": {"duration": "10.0", "bit_rate": "15000000"},
+        "streams": [
+            {"codec_type": "video", "codec_name": "hevc", "width": 1920, "height": 1080, "r_frame_rate": "30/1", "avg_frame_rate": "30/1"},
+            {"codec_type": "audio", "codec_name": "aac"},
+            {"codec_type": "data", "codec_tag_string": "mett", "tags": {"handler_name": "MetaHandle"}},
+        ],
+    }
+    p_pixel = parse_ffprobe_json(pixel_json, 20_000_000)
+    assert p_pixel.data_stream_count == 1 and p_pixel.unknown_data_stream_count == 0
+    assert evaluate_post_probe_skip(p_pixel, profile) is None
+
+    # ISO 6709 GPS matching tolerates FFmpeg zero-padding & +000.000 default altitude
+    from reclaim.core.media_probe import extract_gps_match
+
+    assert extract_gps_match("+24.9487+67.1637/", "+24.9487+067.1637+000.000/")
+    assert extract_gps_match("+24.7301+46.6236/", "+24.7301+046.6236+000.000/")
+    assert extract_gps_match("+37.4220-122.0841+015.500/", "+37.4220-122.0841+015.500/")
+    assert not extract_gps_match("+24.9487+67.1637/", "+24.9487-067.1637+000.000/")
+    assert not extract_gps_match("+24.9487+67.1637/", "+25.0000+067.1637+000.000/")
+    assert not extract_gps_match("+24.9487+67.1637/", None)
 
     # Slow motion (>= 120 fps) skipped
     slomo_json = {

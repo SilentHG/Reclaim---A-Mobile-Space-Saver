@@ -295,6 +295,42 @@ def _extract_bit_depth(vstream: dict[str, Any]) -> int:
     return 8
 
 
+_BENIGN_DATA_CODEC_TAGS = frozenset(
+    {"mett", "mebx", "meta", "tmcd", "gpmd", "rtmd", "camm", "fdsc"}
+)
+_BENIGN_DATA_HANDLER_TOKENS = (
+    "meta",
+    "timecode",
+    "android",
+    "gopro",
+    "camera",
+    "sensor",
+    "gyro",
+    "imu",
+    "gps",
+)
+_ISO6709_RE = re.compile(
+    r"^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)?(?:CRS[^/]*)?/?$",
+    re.IGNORECASE,
+)
+
+
+def _is_benign_camera_data_stream(stream: dict[str, Any]) -> bool:
+    """Return True for standard phone/action-camera telemetry or timecode data tracks.
+
+    Google Pixel (``mett`` / ``MetaHandle``), Apple (``mebx`` / ``Core Media Metadata``),
+    GoPro (``gpmd``), Sony (``rtmd``), and timecode (``tmcd``) tracks are present in every
+    regular camera video and are safe to drop during re-encoding while keeping container
+    date/GPS metadata intact.
+    """
+    tag = str(stream.get("codec_tag_string") or "").strip().lower()
+    if tag in _BENIGN_DATA_CODEC_TAGS:
+        return True
+    tags = stream.get("tags") or {}
+    handler = str(tags.get("handler_name") or tags.get("HANDLER_NAME") or "").lower()
+    return any(tok in handler for tok in _BENIGN_DATA_HANDLER_TOKENS)
+
+
 def parse_ffprobe_json(payload: dict[str, Any], size_bytes: int) -> MediaProbeInfo:
     """Pure parser for ffprobe JSON output (unit-testable without invoking ffprobe)."""
     info = MediaProbeInfo(media_type=MediaType.VIDEO, size_bytes=size_bytes)
@@ -344,6 +380,9 @@ def parse_ffprobe_json(payload: dict[str, Any], size_bytes: int) -> MediaProbeIn
     info.video_stream_count = len(video_streams)
     info.audio_stream_count = len(audio_streams)
     info.data_stream_count = len(data_streams)
+    info.unknown_data_stream_count = sum(
+        1 for s in data_streams if not _is_benign_camera_data_stream(s)
+    )
     info.subtitle_stream_count = len(sub_streams)
 
     if not video_streams:
@@ -535,12 +574,38 @@ def probe_media(path: Path, ffprobe_path: Path | None = None) -> MediaProbeInfo:
     )
 
 
+def _parse_iso6709(val: str) -> tuple[float, float, float | None] | None:
+    cleaned = re.sub(r"\s+", "", val)
+    m = _ISO6709_RE.match(cleaned)
+    if not m:
+        return None
+    try:
+        lat = float(m.group(1))
+        lon = float(m.group(2))
+        alt = float(m.group(3)) if m.group(3) is not None else None
+        return lat, lon, alt
+    except ValueError:
+        return None
+
+
 def extract_gps_match(a: str | None, b: str | None) -> bool:
-    """Compare normalized ISO6709 location tags."""
+    """Compare ISO 6709 location tags numerically (tolerating FFmpeg zero-padding & +000.000 alt)."""
     if not a:
         return True
     if not b:
         return False
+    pa = _parse_iso6709(a)
+    pb = _parse_iso6709(b)
+    if pa is not None and pb is not None:
+        lat_a, lon_a, alt_a = pa
+        lat_b, lon_b, alt_b = pb
+        if abs(lat_a - lat_b) > 1e-4 or abs(lon_a - lon_b) > 1e-4:
+            return False
+        if alt_a is not None and alt_b is not None and abs(alt_a - alt_b) > 0.5:
+            return False
+        if alt_a is None and alt_b is not None and abs(alt_b) > 0.5:
+            return False
+        return True
     na = re.sub(r"\s+", "", a).rstrip("/")
     nb = re.sub(r"\s+", "", b).rstrip("/")
     return na == nb

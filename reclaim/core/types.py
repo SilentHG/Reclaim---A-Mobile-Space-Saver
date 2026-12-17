@@ -213,6 +213,7 @@ class MediaProbeInfo:
     video_stream_count: int = 0
     audio_stream_count: int = 0
     data_stream_count: int = 0
+    unknown_data_stream_count: int = 0
     subtitle_stream_count: int = 0
     rotation: int = 0
     pix_fmt: str = ""

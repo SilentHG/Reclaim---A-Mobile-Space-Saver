@@ -134,7 +134,7 @@ def evaluate_post_probe_skip(
         if probe.is_slow_motion:
             return SkipReason.SLOW_MOTION_VIDEO
 
-        if probe.data_stream_count > 0 and not profile.allow_drop_extra_streams:
+        if probe.unknown_data_stream_count > 0 and not profile.allow_drop_extra_streams:
             return SkipReason.EXTRA_DATA_STREAMS
 
         cat = catalog or load_presets_catalog()
