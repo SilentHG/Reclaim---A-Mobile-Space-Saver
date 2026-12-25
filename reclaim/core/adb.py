@@ -22,11 +22,12 @@ logger = logging.getLogger(__name__)
 _DISCONNECT_MARKERS = (
     "device not found",
     "device offline",
-    "closed",
+    "error: closed",
     "protocol fault",
     "no devices/emulators found",
     "cannot connect to daemon",
-    "device '",
+    "error: device '",
+    "adb: error: failed to get feature set",
 )
 _UNAUTHORIZED_MARKERS = ("device unauthorized", "unauthorized")
 
@@ -250,13 +251,15 @@ class SubprocessAdbClient:
             except OSError as exc:
                 raise AdbError(f"Failed to launch adb: {exc}") from exc
 
-            combined_err = f"{proc.stderr}\n{proc.stdout}".lower()
-            if proc.returncode != 0:
-                if any(m in combined_err for m in _UNAUTHORIZED_MARKERS):
+            # Only inspect stderr for ADB transport errors — never stdout, which carries
+            # remote command output (e.g. filenames like "Closed_Open.png" during `find`).
+            stderr_low = (proc.stderr or "").lower()
+            if proc.returncode != 0 and stderr_low:
+                if any(m in stderr_low for m in _UNAUTHORIZED_MARKERS):
                     raise AdbUnauthorizedError(
                         proc.stderr.strip() or "Device unauthorized: accept the USB debugging prompt."
                     )
-                if any(m in combined_err for m in _DISCONNECT_MARKERS):
+                if any(m in stderr_low for m in _DISCONNECT_MARKERS):
                     raise AdbDisconnectedError(
                         proc.stderr.strip() or "Android device disconnected."
                     )

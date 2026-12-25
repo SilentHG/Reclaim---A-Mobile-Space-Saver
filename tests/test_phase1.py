@@ -267,6 +267,42 @@ def test_fake_adb_disconnect_and_unauthorized(tmp_path: Path) -> None:
         adb.shell("MISSING", "echo hi")
 
 
+def test_subprocess_adb_ignores_disconnect_words_in_stdout(monkeypatch, tmp_path: Path) -> None:
+    """Filenames like 'Closed_Open.png' in stdout with rc=1 must NOT trigger AdbDisconnectedError."""
+    import subprocess as _sp
+
+    from reclaim.core.adb import SubprocessAdbClient
+
+    fake_bin = tmp_path / "adb"
+    fake_bin.write_text("", encoding="utf-8")
+    client = SubprocessAdbClient(adb_path=fake_bin)
+
+    def _fake_run_stdout_closed(*args, **kwargs):
+        return _sp.CompletedProcess(
+            args=args[0],
+            returncode=1,
+            stdout="15803 1780831904 /sdcard/Pictures/Closed_Open.png\n",
+            stderr="",
+        )
+
+    monkeypatch.setattr(_sp, "run", _fake_run_stdout_closed)
+    res = client.shell("DEV1", "find /sdcard/", check=False)
+    assert res.returncode == 1
+    assert "Closed_Open.png" in res.stdout
+
+    def _fake_run_real_disconnect(*args, **kwargs):
+        return _sp.CompletedProcess(
+            args=args[0],
+            returncode=1,
+            stdout="",
+            stderr="adb.exe: error: closed\n",
+        )
+
+    monkeypatch.setattr(_sp, "run", _fake_run_real_disconnect)
+    with pytest.raises(AdbDisconnectedError):
+        client.shell("DEV1", "echo hi", check=False)
+
+
 def test_safe_remote_delete_guards_refuse_unsafe_paths(tmp_path: Path) -> None:
     from reclaim.core.adb import (
         safe_remove_remote_staging_dir,
